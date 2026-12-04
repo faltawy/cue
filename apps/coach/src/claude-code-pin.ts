@@ -4,9 +4,9 @@
  * each platform. scripts/claude-code-bump.ts moves all of it together.
  */
 export const CLAUDE_CODE_PIN = {
-  sdkVersion: "0.3.302",
+  sdkVersion: "0.3.336",
   integrity: {
-    "darwin-arm64": "sha512-RwuagoGPwd1i6zNeKhIlU3xLnlez/BGE4qEBSmymdNRQxyE5U2wmGtvi0+taWSg4T91oTMzHRuN8HapSk8swiQ==",
-    "darwin-x64": "sha512-92aWlLyKYf9L68mAe1s1UQLpHoWXXGH+lzUBGDD1ony9MrkvJk/HSSvn/yYpHvvG1NcOYDqW8ySAIKRzffj23Q==",
+    "darwin-arm64": "sha512-Bfdv7nGCYBP2lLwvjqOCl2e74cW+6zbeA+OdRvQBt0ToLHc6NPEoRpx40jRWYguarqWfouPdPvH9SBcv0eYo6w==",
+    "darwin-x64": "sha512-oZ7EKx0hflSxLgr8TgJbI3j1bRn5NfAlfflSp7pxewj+QM9DKYmf6WIQnlfGu/JeVqwnYLfw89ICBaFbIrj+Fg==",
   },
 } as const satisfies { sdkVersion: string; integrity: Record<string, `sha512-${string}`> };
