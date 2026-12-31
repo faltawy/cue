@@ -105,7 +105,10 @@ private struct MessageView: View {
   private var last: Bool { meeting.chat.last { $0.kind == message.kind }?.id == message.id }
 
   /// What came with a question.
-  private var extras: [String] { (message.attached ?? []) + (message.images.map { [$0 == 1 ? "1 image" : "\($0) images"] } ?? []) }
+  private var extras: [String] {
+    (message.attached ?? []) + (pictures.isEmpty ? message.images.map { [$0 == 1 ? "1 image" : "\($0) images"] } ?? [] : [])
+  }
+  private var pictures: [Data] { coach.pictures[message.id] ?? [] }
 
   private var sources: [Source] {
     var seen = Set<URL>()
@@ -129,6 +132,9 @@ private struct MessageView: View {
           Text(message.text).font(.reading).foregroundStyle(Color.foreground).textSelection(.enabled).multilineTextAlignment(.leading)
             .environment(\.layoutDirection, isRightToLeft(message.text) ? .rightToLeft : .leftToRight)
             .padding(.horizontal, 12).padding(.vertical, 8).background(Color.muted, in: .rect(cornerRadius: Radius.xl))
+        }
+        if !pictures.isEmpty {
+          Flow(spacing: 6) { ForEach(Array(pictures.enumerated()), id: \.offset) { Thumbnail(data: $0.element, size: 64, radius: Radius.md) } }
         }
         if !extras.isEmpty {
           Text(extras.joined(separator: " · ")).font(.caption_).foregroundStyle(Color.mutedForeground).multilineTextAlignment(.trailing).lineLimit(2)

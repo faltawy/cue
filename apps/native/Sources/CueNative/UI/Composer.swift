@@ -371,21 +371,26 @@ private struct AttachmentChip: View {
   let remove: () -> Void
   @State private var hovering = false
 
+  private var isImage: Bool { if case .image = item.content { true } else { false } }
+
   var body: some View {
     HStack(spacing: 6) {
-      if case .image(let data) = item.content, let picture = NSImage(data: data) {
-        Image(nsImage: picture).resizable().scaledToFill().frame(width: 18, height: 18).clipShape(.rect(cornerRadius: 4))
+      if case .image(let data) = item.content {
+        Thumbnail(data: data, size: 40, radius: Radius.sm)
       } else {
         Image(systemName: item.symbol).font(.system(size: 11)).foregroundStyle(Color.mutedForeground)
-      }
-      Text(item.name).font(.label).foregroundStyle(Color.foreground).lineLimit(1).truncationMode(.middle).frame(maxWidth: 170, alignment: .leading)
+        Text(item.name).font(.label).foregroundStyle(Color.foreground).lineLimit(1).truncationMode(.middle).frame(
+          maxWidth: 170, alignment: .leading
+        )
         .fixedSize()
+      }
       Button(action: remove) {
         Image(systemName: "xmark").font(.system(size: 8, weight: .bold)).foregroundStyle(hovering ? Color.foreground : .mutedForeground)
       }
       .buttonStyle(.bare).accessibilityLabel("Remove \(item.name)")
     }
-    .padding(.horizontal, 8).frame(height: 26).background(Color.muted, in: .rect(cornerRadius: Radius.md)).onHover { hovering = $0 }
+    .padding(.leading, isImage ? 3 : 8).padding(.trailing, 8).frame(height: isImage ? 46 : 26)
+    .background(Color.muted, in: .rect(cornerRadius: Radius.md)).onHover { hovering = $0 }
   }
 }
 

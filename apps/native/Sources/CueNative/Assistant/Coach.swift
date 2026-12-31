@@ -36,6 +36,8 @@ final class Coach {
   private var queued: (question: String, attachments: [Attachment])?
   /// What came with the last question, for asking it again after an error.
   private var attachments: [Attachment] = []
+  /// The images of the questions asked since Cue was opened. They are not saved with the meeting.
+  private(set) var pictures: [Message.ID: [Data]] = [:]
   /// How to take back each change it made, by message.
   private(set) var undos: [UUID: () -> Void] = [:]
   private let meeting: Meeting
@@ -111,6 +113,7 @@ final class Coach {
     let (images, names) = (attachments.images, attachments.filter { if case .text = $0.content { true } else { false } }.map(\.name))
     let shown = Message(
       kind: .question, text: question, images: images.isEmpty ? nil : images.count, attached: names.isEmpty ? nil : names)
+    if !images.isEmpty { pictures[shown.id] = images }
     switch Shortcut(rawValue: question) {
     case .catchUp: await send(Prompts.catchUp, shown: shown, talk: Talk(meeting.transcript.all, last: 600, name: meeting.name))
     case .prepare: await send(Prompts.prepare, shown: shown)
