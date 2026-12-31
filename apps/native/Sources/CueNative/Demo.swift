@@ -122,11 +122,17 @@ enum Demo {
     if words.contains("problem") { app.library.meetings.first?.problem = "Transcription stopped: the connection was lost. The recording goes on." }
     if words.contains("empty") { app.library.meetings.first?.transcript = Transcript() }
     guard words.contains("--snapshot") else { return }
-    let capsule = CapsuleView(app: app, demo: capsule(app), demoCall: call)
-    let view = NSHostingView(rootView: capsule.padding(20).background(Color.muted))
+    let place = CapsulePlace()
+    let view = NSHostingView(
+      rootView: CapsuleView(app: app, place: place, demo: capsule(app), demoCall: call).background(Color.muted).ignoresSafeArea())
+    view.sizingOptions = []
     window.minSize = .zero
-    window.contentView = view
-    window.setContentSize(view.fittingSize)
+    window.contentView = NSView()
+    window.contentView?.addSubview(view)
+    place.makeRoom = { [weak window] room in
+      window?.setContentSize(room.insetBy(dx: -CapsulePlace.margin, dy: -CapsulePlace.margin).size)
+      if let content = window?.contentView { view.frame = place.frame(in: content) }
+    }
   }
 
   private static var call: String? { CommandLine.arguments.contains("offer") ? "com.apple.FaceTime" : nil }

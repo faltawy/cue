@@ -16,13 +16,16 @@ extension View {
   /// A side panel: a sheet of glass beside the page. Only the panels and the small window are glass; the page and its
   /// controls stay solid.
   func panel() -> some View {
-    background(Color.sidebar.opacity(0.85)).background(Backdrop(material: .sidebar)).clipShape(.rect(cornerRadius: Radius.xl2))
-      .overlay {
-        RoundedRectangle(cornerRadius: Radius.xl2)
-          .strokeBorder(Color.sidebarBorder)
-      }
-      .background { RoundedRectangle(cornerRadius: Radius.xl2).fill(Color.background).shadow(color: .black.opacity(0.12), radius: 8, y: 2) }
+    glass(shadow: 8)
       .padding(Column.gap)
+  }
+
+  func glass(shadow: Double) -> some View {
+    background(Color.sidebar.opacity(0.85)).background(Backdrop(material: .sidebar)).clipShape(.rect(cornerRadius: Radius.xl2))
+      .outline(.sidebarBorder, Radius.xl2)
+      .background {
+        RoundedRectangle(cornerRadius: Radius.xl2).fill(Color.background).shadow(color: .black.opacity(0.12), radius: shadow, y: shadow / 4)
+      }
   }
 
   /// Level with the window's buttons, and with the header of the page beside it.
