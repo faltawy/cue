@@ -1,4 +1,4 @@
-import Foundation
+import AppKit
 import Observation
 import Security
 
@@ -11,6 +11,8 @@ final class Settings {
     appearance = store.string(forKey: "appearance").flatMap(Appearance.init) ?? .system
     theme = store.string(forKey: "theme") ?? Theme.cue.id
     ownTheme = store.string(forKey: "ownTheme") ?? ""
+    icon = store.string(forKey: "icon").flatMap(AppIcon.init) ?? .cue
+    ownIcon = store.data(forKey: "ownIcon")
     speech = store.string(forKey: "speech").flatMap(SpeechProvider.init) ?? .soniox
     languages = (store.stringArray(forKey: "languages") ?? Locale.preferredLanguages).map { Locale(identifier: $0) }
     hidden = store.object(forKey: "hidden") as? Bool ?? true
@@ -40,6 +42,9 @@ final class Settings {
   var theme: String { didSet { store.set(theme, forKey: "theme") } }
   /// The CSS of a shadcn/ui theme.
   var ownTheme: String { didSet { store.set(ownTheme, forKey: "ownTheme") } }
+  var icon: AppIcon { didSet { store.set(icon.rawValue, forKey: "icon") } }
+  /// A finished icon made from the user's picture, as a PNG.
+  var ownIcon: Data? { didSet { store.set(ownIcon, forKey: "ownIcon") } }
   var speech: SpeechProvider { didSet { store.set(speech.rawValue, forKey: "speech") } }
   /// What people speak, for transcription on this Mac.
   var languages: [Locale] { didSet { store.set(languages.map(\.identifier), forKey: "languages") } }
@@ -87,6 +92,8 @@ final class Settings {
   var look: Theme {
     theme == Theme.own ? Theme(id: Theme.own, css: ownTheme) ?? .cue : Theme.builtIn.first { $0.id == theme } ?? .cue
   }
+
+  var iconImage: NSImage { icon.image(theme: look, picture: ownIcon) }
 
   var speechSetup: SpeechSetup { SpeechSetup(key: Keys.load(speech.rawValue), terms: terms, languages: languages) }
 

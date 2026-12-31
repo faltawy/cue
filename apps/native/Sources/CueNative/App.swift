@@ -149,6 +149,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
           case .light: NSAppearance(named: .aqua)
           case .dark: NSAppearance(named: .darkAqua)
           }
+        // Nil is the one in the app, which macOS draws best.
+        NSApp.applicationIconImage = app.settings.icon == .cue ? nil : app.settings.iconImage
       }
     } onChange: {
       Task { @MainActor in self.watchLook() }

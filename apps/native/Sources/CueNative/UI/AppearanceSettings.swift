@@ -7,6 +7,7 @@ struct AppearanceSettings: View {
     SettingRow(title: "Light or dark", detail: "System follows your Mac.", beside: true) {
       Segmented(options: Settings.Appearance.allCases.map { ($0, $0.rawValue.capitalizedFirst) }, selection: $settings.appearance)
     }
+    IconPicker(settings: settings)
     VStack(alignment: .leading, spacing: 10) {
       SettingHeading(title: "Theme", detail: "The colours and corners of everything. Each has a light and a dark side.")
       LazyVGrid(columns: [GridItem(.adaptive(minimum: 132), spacing: 12)], spacing: 14) {

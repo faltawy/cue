@@ -16,3 +16,4 @@ What people notice in each version, newest first. A release takes its notes from
 - See what the coach looked at and which pages it used, change a question, or ask for another answer.
 - Your meetings from Cue can be copied over. Cue itself keeps working next to it.
 - New versions install by themselves. The settings show what you have, what is new, and let you check.
+- Pick another app icon, or make one from your own picture.

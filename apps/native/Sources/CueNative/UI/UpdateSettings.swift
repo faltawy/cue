@@ -10,7 +10,7 @@ struct UpdateSettings: View {
   var body: some View {
     VStack(alignment: .leading, spacing: 0) {
       HStack(spacing: 12) {
-        Image(nsImage: NSApp.applicationIconImage).resizable().frame(width: 40, height: 40)
+        Image(nsImage: settings.iconImage).resizable().frame(width: 40, height: 40)
         SettingHeading(title: "Cue \(Updates.version)", detail: status)
         Spacer(minLength: 0)
         if updates.busy { ProgressView().controlSize(.small) }
