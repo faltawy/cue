@@ -29,7 +29,7 @@ struct Composer: View {
   var body: some View {
     Group {
       if slim {
-        VStack(alignment: .leading, spacing: 10) {
+        VStack(alignment: .leading, spacing: 4) {
           line
           Group {
             chosen
@@ -103,7 +103,7 @@ struct Composer: View {
       if !live { microphone }
       send
     }
-    .padding(.leading, 44).padding(.trailing, 46).padding(.vertical, 14).frame(minHeight: 56)
+    .padding(.leading, 40).padding(.trailing, 68).padding(.vertical, 10).frame(minHeight: 48)
   }
 
   private var field: some View {

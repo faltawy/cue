@@ -45,7 +45,7 @@ struct SubtitleRows: View {
         text(of: row).font(Font(Typeface.font(size, .medium))).lineLimit(1).fixedSize()
           // Arabic marks reach further up and down than its line does.
           .padding(.horizontal, size * 0.42).frame(height: size * 1.75)
-          .background(Color(red: 0.05, green: 0.045, blue: 0.04).opacity(style == .band ? 0.74 : 0), in: .rect(cornerRadius: size * 0.24))
+          .background(Color(red: 0.05, green: 0.045, blue: 0.04).opacity(style == .band ? 0.62 : 0), in: .rect(cornerRadius: size * 0.24))
           .shadow(color: .black.opacity(style == .shadow ? 1 : 0), radius: 1.5)
           .shadow(color: .black.opacity(style == .shadow ? 0.8 : 0), radius: 5, y: 1)
           .transition(.opacity)
@@ -58,7 +58,7 @@ struct SubtitleRows: View {
   private func text(of row: Subtitles.Row) -> Text {
     // Reads the way its whole line does, also when this part starts in the other script.
     let direction = Text(verbatim: row.rightToLeft ? "\u{200F}" : "\u{200E}")
-    let words = Text(verbatim: row.text).foregroundStyle(.white.opacity(row.newest ? 1 : 0.72))
+    let words = Text(verbatim: row.text).foregroundStyle(.white.opacity(row.newest ? 0.95 : 0.7))
     guard let name = row.name else { return Text("\(direction)\(words)") }
     let color: Color = row.line.side == .me ? .white : .voice(row.line.speaker ?? 1)
     return Text("\(direction)\(Text(verbatim: name).foregroundStyle(color)) \(words)")
@@ -142,11 +142,11 @@ final class SubtitlesWindow {
     guard meeting !== self.meeting || screen != self.screen else { return }
     (self.meeting, self.screen) = (meeting, screen)
     guard let meeting else { return panel.orderOut(nil) }
-    let width = min(screen.width * 0.72, 1_100)
+    let width = min(screen.width * 0.6, 860)
     let view = NSHostingView(rootView: SubtitlesView(meeting: meeting, settings: settings, width: width - 60))
     view.sizingOptions = []
     panel.contentView = view
-    panel.setFrame(NSRect(x: screen.midX - width / 2, y: screen.minY + screen.height * 0.05, width: width, height: 170), display: true)
+    panel.setFrame(NSRect(x: screen.midX - width / 2, y: screen.minY + screen.height * 0.04, width: width, height: 130), display: true)
     panel.orderFrontRegardless()
   }
 }

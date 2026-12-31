@@ -20,8 +20,8 @@ extension View {
       .padding(Column.gap)
   }
 
-  func glass(shadow: Double) -> some View {
-    background(Color.sidebar.opacity(0.85)).background(Backdrop(material: .sidebar)).clipShape(.rect(cornerRadius: Radius.xl2))
+  func glass(shadow: Double, solid: Double = 0.85) -> some View {
+    background(Color.sidebar.opacity(solid)).background(Backdrop(material: .sidebar)).clipShape(.rect(cornerRadius: Radius.xl2))
       .outline(.sidebarBorder, Radius.xl2)
       .background {
         RoundedRectangle(cornerRadius: Radius.xl2).fill(Color.background).shadow(color: .black.opacity(0.12), radius: shadow, y: shadow / 4)

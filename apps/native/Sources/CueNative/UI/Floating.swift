@@ -80,8 +80,8 @@ struct CallEnded: View {
 
 extension View {
   /// The one card of a floating window, drawn where its place says.
-  func card(at place: FloatingPlace) -> some View {
-    frame(width: place.card.width, height: place.card.height, alignment: place.alignment).glass(shadow: 14)
+  func card(at place: FloatingPlace, shadow: Double = 14, solid: Double = 0.85) -> some View {
+    frame(width: place.card.width, height: place.card.height, alignment: place.alignment).glass(shadow: shadow, solid: solid)
       .offset(x: place.card.minX, y: place.card.minY)
       .padding([.leading, .top], FloatingPlace.reach)
       .frame(width: 2 * FloatingPlace.reach, height: 2 * FloatingPlace.reach, alignment: .topLeading)
@@ -100,6 +100,7 @@ final class FloatingPlace {
   fileprivate(set) var card = CGRect.zero
   @ObservationIgnored fileprivate(set) var room = CGRect.zero
   @ObservationIgnored fileprivate var goal = CGRect.zero
+  @ObservationIgnored private var moving = false
   /// How much of it, from its top left, it can be dragged by.
   @ObservationIgnored var handle = CGSize.zero
   /// Off the point, where the screen ends before the card would.
@@ -160,16 +161,19 @@ final class FloatingPlace {
 
   fileprivate func move(to size: CGSize, along change: @escaping () -> Void = {}, then done: @escaping () -> Void = {}) {
     let new = fitted(size)
-    goal = new
     let first = card.isEmpty
+    let still = first || NSWorkspace.shared.accessibilityDisplayShouldReduceMotion
+    // Asked twice, it would have nothing left to move and end before the first one is there.
+    if moving, new == goal { return withAnimation(Motion.window.animation(still: still), change) }
+    (goal, moving) = (new, true)
     room = first ? new : room.union(new)
     makeRoom(room)
-    let still = first || NSWorkspace.shared.accessibilityDisplayShouldReduceMotion
     withAnimation(Motion.window.animation(still: still), completionCriteria: .removed) {
       card = new
       change()
     } completion: { [self] in
       guard goal == new else { return }
+      moving = false
       room = new
       makeRoom(new)
       done()

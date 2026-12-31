@@ -11,9 +11,9 @@ enum SubtitleSize: String, CaseIterable {
   case small, medium, large
   var points: CGFloat {
     switch self {
-    case .small: 24
-    case .medium: 30
-    case .large: 38
+    case .small: 18
+    case .medium: 22
+    case .large: 28
     }
   }
 }
