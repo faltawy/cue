@@ -1,15 +1,16 @@
 import AppKit
 
-/// Cue in the menu bar: starts and stops a recording, and shows the next meeting.
+/// Cue in the menu bar: starts and stops a recording, opens the coach, and shows the next meeting.
 @MainActor
 final class MenuBar: NSObject, NSMenuDelegate {
   private let app: AppModel
   private let floats: () -> Bool
+  private let openCoach: () -> Void
   private let item = NSStatusBar.system.statusItem(withLength: NSStatusItem.variableLength)
 
   /// `floats` says whether the coach is on top of other apps now.
-  init(app: AppModel, floats: @escaping () -> Bool) {
-    (self.app, self.floats) = (app, floats)
+  init(app: AppModel, floats: @escaping () -> Bool, openCoach: @escaping () -> Void) {
+    (self.app, self.floats, self.openCoach) = (app, floats, openCoach)
     super.init()
     item.button?.imagePosition = .imageLeading
     item.menu = NSMenu()
@@ -37,6 +38,9 @@ final class MenuBar: NSObject, NSMenuDelegate {
     } else {
       add("Record", to: menu) { [app] in Task { await app.record() } }
     }
+    let coach = add("Open the Coach", to: menu, action: openCoach)
+    (coach.keyEquivalent, coach.keyEquivalentModifierMask) = ("k", [.command, .shift])
+    if floats() { add("Hide the Coach", to: menu) { [app] in app.unfloat() } }
     if let next = app.next {
       menu.addItem(.separator())
       menu.addItem(.sectionHeader(title: "Next, at \(next.start.formatted(date: .omitted, time: .shortened))"))
@@ -44,11 +48,6 @@ final class MenuBar: NSObject, NSMenuDelegate {
     }
     menu.addItem(.separator())
     add("Open Cue", to: menu) { [app] in app.openMain?() }
-    if floats() {
-      add("Hide the Coach", to: menu) { [app] in app.unfloat() }
-    } else {
-      add("Show the Coach on Top", to: menu) { [app] in app.float() }
-    }
     add("Settings…", to: menu) { [app] in app.openSettings(.general) }
     if case .ready(let version) = app.updates.state, app.updateWaits == nil {
       add("Restart to Update to \(version)", to: menu) { [app] in app.updates.restart() }
@@ -57,10 +56,12 @@ final class MenuBar: NSObject, NSMenuDelegate {
     menu.addItem(withTitle: "Quit Cue", action: #selector(NSApplication.terminate), keyEquivalent: "")
   }
 
-  private func add(_ title: String, to menu: NSMenu, action: @escaping () -> Void) {
+  @discardableResult
+  private func add(_ title: String, to menu: NSMenu, action: @escaping () -> Void) -> NSMenuItem {
     let item = NSMenuItem(title: title, action: #selector(run), keyEquivalent: "")
     (item.target, item.representedObject) = (self, action)
     menu.addItem(item)
+    return item
   }
 
   @objc private func run(_ item: NSMenuItem) { (item.representedObject as? () -> Void)?() }
