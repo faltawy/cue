@@ -1,7 +1,7 @@
 import SwiftUI
 
 /// Cue's motion: barely there. Things that are used all day, like tabs, lists and pages, just change; what appears by itself
-/// fades in, and only the small window and a picked option travel.
+/// fades in, and only the small window, a picked option and the card about a meeting travel.
 enum Motion {
   case hover, enter, layout
 
