@@ -28,8 +28,8 @@ final class AppModel {
   @ObservationIgnored private let calendar = CalendarEvents()
   @ObservationIgnored lazy var notifier = Notifier { [weak self] in self?.open($0) }
   private var coaches: [String: Coach] = [:]
-  /// Just moved to the Trash, and where it is there.
-  private(set) var deleted: (meeting: Meeting, place: URL)?
+  /// What was just done and can be taken back.
+  private(set) var undoable: (id: UUID, text: String, undo: () -> Void)?
   @ObservationIgnored private lazy var tools = CoachTools { [weak self] in try await self?.use(tool: $1, in: $0, $2) ?? "" }
 
   init(library: Library, settings: Settings? = nil) {
@@ -43,6 +43,15 @@ final class AppModel {
         try? await Task.sleep(for: .seconds(90))
         if self.freshNudge == nudge.id { self.freshNudge = nil }
       }
+    }
+  }
+
+  /// Nothing Cue shows is in screenshots or shared screens now.
+  var hides: Bool { recorder.state != .idle && settings.hidden }
+
+  func completeSpeech() {
+    Task {
+      do { try await TinySpeech.completeDownloads() } catch { NSLog("the language detector didn't arrive: \(error)") }
     }
   }
 
@@ -112,10 +121,11 @@ final class AppModel {
 
   /// Opens the settings instead when transcription isn't ready.
   private func speechSetup() async -> SpeechSetup? {
-    let setup = settings.speechSetup
+    var setup = settings.speechSetup
     if let local = settings.speech.local {
-      if await local.isReady(setup.language) { return setup }
-      notice = "Download \(LocalLanguage.name(of: setup.language)) first, so this Mac can write down what is said."
+      setup.languages = await local.ready(settings.languages)
+      if !setup.languages.isEmpty { return setup }
+      notice = "Download a language first, so this Mac can write down what is said."
     } else {
       if !setup.key.isEmpty { return setup }
       notice = "Add your \(settings.speech.name) key first, or choose TinyASR, which needs none."
@@ -164,6 +174,32 @@ final class AppModel {
     if settings.inSpotlight { Spotlight.add([meeting]) }
   }
 
+  /// Hears the recording again on this Mac, in the languages of the settings.
+  func rewrite(_ meeting: Meeting) async {
+    guard !isRecording(meeting), meeting.rewriting == nil, let sides = Rewriter.sides(of: meeting) else { return }
+    meeting.rewriting = 0
+    defer { meeting.rewriting = nil }
+    let languages = await TinySpeech.ready(settings.languages)
+    guard !languages.isEmpty else {
+      settings.speech = .tiny
+      notice = "Download a language first, so this Mac can write the recording down."
+      return openSettings(.transcription)
+    }
+    do {
+      let new = try await Rewriter.transcript(of: sides, languages: languages, terms: settings.terms + (meeting.event?.people ?? [])) { done in
+        Task { @MainActor in if meeting.rewriting != nil { meeting.rewriting = done } }
+      }
+      guard !new.lines.isEmpty else { throw CueError("nobody was heard speaking") }
+      let (transcript, names) = (meeting.transcript, meeting.names)
+      meeting.transcript = new
+      // TinyASR doesn't tell the people on the other side apart, so a name only stays when there was one.
+      let theirs = names.filter { $0.key.hasPrefix("them") }
+      if theirs.count == 1 { meeting.names["them"] = theirs.first?.value }
+      coach(for: meeting).settingsChanged()
+      offerUndo("Transcript written again") { (meeting.transcript, meeting.names) = (transcript, names) }
+    } catch { meeting.problem = "The transcript stays as it was: \(error.localizedDescription)" }
+  }
+
   func delete(_ meeting: Meeting) {
     guard !isRecording(meeting) else { return }
     player.pause()
@@ -171,17 +207,26 @@ final class AppModel {
     Spotlight.remove(meeting.id)
     do {
       guard let place = try library.delete(meeting) else { return }
-      deleted = (meeting, place)
-      Task {
-        try? await Task.sleep(for: .seconds(10))
-        if deleted?.meeting.id == meeting.id { deleted = nil }
-      }
+      offerUndo("Moved to Trash") { [weak self] in self?.restore(meeting, from: place) }
     } catch { notice = "Couldn't delete it: \(error.localizedDescription)" }
   }
 
-  func undoDelete() {
-    guard let (meeting, place) = deleted else { return }
-    deleted = nil
+  func undo() {
+    let last = undoable
+    undoable = nil
+    last?.undo()
+  }
+
+  private func offerUndo(_ text: String, _ undo: @escaping () -> Void) {
+    let id = UUID()
+    undoable = (id, text, undo)
+    Task {
+      try? await Task.sleep(for: .seconds(10))
+      if undoable?.id == id { undoable = nil }
+    }
+  }
+
+  private func restore(_ meeting: Meeting, from place: URL) {
     do {
       try library.restore(meeting, from: place)
       if settings.inSpotlight { Spotlight.add([meeting]) }

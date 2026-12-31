@@ -13,15 +13,15 @@ struct CueButton: ButtonStyle {
     let configuration: Configuration
     @State private var hovering = false
     @Environment(\.isEnabled) private var enabled
+    @Environment(\.colorScheme) private var scheme
 
     var body: some View {
       configuration.label
         .font(.uiMedium).lineLimit(1).fixedSize()
         .padding(.horizontal, icon ? 0 : 10).frame(width: icon ? 28 : nil, height: 28)
         .foregroundStyle(ink)
-        .background(fill, in: .rect(cornerRadius: Radius.control))
-        .background(kind == .secondary ? Color.raised : .clear, in: .rect(cornerRadius: Radius.control)).outline(edge, Radius.control)
-        .opacity(enabled ? 1 : 0.4)
+        .background(fill, in: .rect(cornerRadius: Radius.md)).outline(edge, Radius.md)
+        .opacity(!enabled ? 0.4 : configuration.isPressed ? 0.7 : 1)
         .contentShape(.rect).pointerStyle(enabled ? .link : nil)
         .onHover { hovering = $0 }
         .motion(.hover, value: hovering)
@@ -29,24 +29,24 @@ struct CueButton: ButtonStyle {
 
     private var ink: Color {
       switch kind {
-      case .primary: .onPrimary
-      case .secondary: .ink
-      case .ghost: hovering ? .ink : .mutedInk
+      case .primary: .primaryForeground
+      case .secondary: hovering ? .accentForeground : .foreground
+      case .ghost: hovering ? .accentForeground : .mutedForeground
       case .destructive: .destructive
       }
     }
     private var edge: Color {
       switch kind {
       case .primary, .ghost: .clear
-      case .secondary: .line
+      case .secondary: scheme == .dark ? .input : .border
       case .destructive: .destructive.opacity(0.4)
       }
     }
     private var fill: Color {
-      let pressed = configuration.isPressed
-      return switch kind {
-      case .primary: .primaryFill.opacity(pressed ? 0.8 : hovering ? 0.9 : 1)
-      case .secondary, .ghost: pressed ? .pressed : hovering ? .muted : .clear
+      switch kind {
+      case .primary: .primary.opacity(hovering ? 0.9 : 1)
+      case .secondary: hovering ? .accent : .field(scheme)
+      case .ghost: hovering ? .accent : .clear
       case .destructive: .destructive.opacity(hovering ? 0.1 : 0)
       }
     }
@@ -77,13 +77,17 @@ extension ButtonStyle where Self == CueButton {
 
 /// The system's switch is glass on this macOS; this one is ink.
 struct CueSwitch: ToggleStyle {
+  @Environment(\.colorScheme) private var scheme
+
   func makeBody(configuration: Configuration) -> some View {
     Button {
       configuration.isOn.toggle()
     } label: {
-      Capsule().fill(configuration.isOn ? Color.primaryFill : .pressed).frame(width: 34, height: 20)
+      Capsule().fill(configuration.isOn ? Color.primary : .input).frame(width: 34, height: 20)
         .overlay(alignment: configuration.isOn ? .trailing : .leading) {
-          Circle().fill(configuration.isOn ? Color.onPrimary : .raised).shadow(color: .black.opacity(0.15), radius: 1, y: 0.5).padding(2)
+          Circle().fill(configuration.isOn ? Color.primaryForeground : scheme == .dark ? .foreground : .background).shadow(
+            color: .black.opacity(0.15), radius: 1, y: 0.5
+          ).padding(2)
         }
         .contentShape(.capsule).motion(.layout, value: configuration.isOn)
     }
@@ -110,9 +114,9 @@ struct Chip: View {
 
   var body: some View {
     Button(action: action) {
-      Text(text).font(.label).foregroundStyle(hovering ? Color.ink : .mutedInk).lineLimit(1).fixedSize()
-        .padding(.horizontal, 10).padding(.vertical, 4)
-        .background(hovering ? Color.muted : .clear, in: .capsule).overlay { Capsule().strokeBorder(Color.line) }.motion(.hover, value: hovering)
+      Text(text).font(.label).foregroundStyle(hovering ? Color.foreground : .mutedForeground).lineLimit(1).fixedSize()
+        .padding(.horizontal, 10).padding(.vertical, 5)
+        .background(hovering ? Color.accent : .clear, in: .rect(cornerRadius: Radius.md)).outline(.border, Radius.md).motion(.hover, value: hovering)
     }
     .buttonStyle(.bare).onHover { hovering = $0 }
   }
@@ -123,6 +127,7 @@ struct Segmented<Value: Hashable>: View {
   @Binding var selection: Value
   /// The highlight slides from one option to the next.
   @Namespace private var pill
+  @Environment(\.colorScheme) private var scheme
 
   var body: some View {
     HStack(spacing: 0) {
@@ -131,19 +136,23 @@ struct Segmented<Value: Hashable>: View {
         Button {
           selection = option.value
         } label: {
-          Text(option.label).font(.uiMedium).foregroundStyle(selected ? Color.ink : .mutedInk).padding(.horizontal, 10).frame(height: 24)
-            .background {
-              if selected {
-                RoundedRectangle(cornerRadius: Radius.segment).fill(Color.raised).shadow(color: .black.opacity(0.12), radius: 1.5, y: 0.5)
-                  .matchedGeometryEffect(id: "selected", in: pill)
-              }
+          Text(option.label).font(.uiMedium).foregroundStyle(selected ? Color.foreground : .mutedForeground).padding(.horizontal, 10).frame(
+            height: 24
+          )
+          .background {
+            if selected {
+              RoundedRectangle(cornerRadius: Radius.sm).fill(scheme == .dark ? Color.input : .background).shadow(
+                color: .black.opacity(0.12), radius: 1.5, y: 0.5
+              )
+              .matchedGeometryEffect(id: "selected", in: pill)
             }
-            .contentShape(.rect)
+          }
+          .contentShape(.rect)
         }
         .buttonStyle(.bare).accessibilityAddTraits(selected ? .isSelected : [])
       }
     }
-    .padding(2).background(Color.muted, in: .rect(cornerRadius: Radius.control)).fixedSize().motion(.layout, value: selection)
+    .padding(2).background(Color.muted, in: .rect(cornerRadius: Radius.md)).fixedSize().motion(.layout, value: selection)
   }
 }
 
@@ -165,7 +174,7 @@ struct LiveDot: View {
     }
 
     func updateNSView(_ view: NSView, context: Context) {
-      view.layer?.backgroundColor = Color.live.resolve(in: context.environment).cgColor
+      view.layer?.backgroundColor = Color.destructive.resolve(in: context.environment).cgColor
       guard pulses else {
         view.layer?.removeAllAnimations()
         return
@@ -184,11 +193,11 @@ struct Notice: View {
   let text: String
   var body: some View {
     HStack(alignment: .firstTextBaseline, spacing: 6) {
-      Image(systemName: "exclamationmark.circle").font(.system(size: 12)).foregroundStyle(Color.mutedInk)
-      Text(text).font(.ui).foregroundStyle(Color.mutedInk).textSelection(.enabled)
+      Image(systemName: "exclamationmark.circle").font(.system(size: 12)).foregroundStyle(Color.mutedForeground)
+      Text(text).font(.ui).foregroundStyle(Color.mutedForeground).textSelection(.enabled)
       Spacer(minLength: 0)
     }
-    .padding(.horizontal, 10).padding(.vertical, 6).background(Color.card, in: .rect(cornerRadius: Radius.field)).outline(.line, Radius.field)
+    .padding(.horizontal, 10).padding(.vertical, 6).background(Color.card, in: .rect(cornerRadius: Radius.md)).outline(.border, Radius.md)
   }
 }
 
@@ -197,8 +206,8 @@ struct EmptyState: View {
   let text: String
   var body: some View {
     VStack(spacing: 4) {
-      Text(title).font(.title_).foregroundStyle(Color.ink)
-      Text(text).font(.ui).foregroundStyle(Color.mutedInk).multilineTextAlignment(.center)
+      Text(title).font(.title_).foregroundStyle(Color.foreground)
+      Text(text).font(.ui).foregroundStyle(Color.mutedForeground).multilineTextAlignment(.center)
     }
     .frame(maxWidth: 340).frame(maxWidth: .infinity, maxHeight: .infinity).padding(24)
   }
@@ -206,9 +215,12 @@ struct EmptyState: View {
 
 struct FieldChrome: ViewModifier {
   let focused: Bool
+  @Environment(\.colorScheme) private var scheme
+
   func body(content: Content) -> some View {
-    content.textFieldStyle(.plain).font(.ui).foregroundStyle(Color.ink).padding(.horizontal, 10).frame(minHeight: 32)
-      .background(Color.card, in: .rect(cornerRadius: Radius.field)).outline(focused ? .ink : .fieldLine, Radius.field).motion(.hover, value: focused)
+    content.textFieldStyle(.plain).font(.ui).foregroundStyle(Color.foreground).padding(.horizontal, 10).frame(minHeight: 32)
+      .background(Color.field(scheme), in: .rect(cornerRadius: Radius.md)).outline(focused ? .ring : .input, Radius.md)
+      .focusRing(focused, Radius.md)
   }
 }
 
@@ -236,11 +248,11 @@ struct MarkdownText: View {
         let plain = String(block.text.characters)
         HStack(alignment: .firstTextBaseline, spacing: 8) {
           if let marker = block.marker {
-            Text(marker).font(.reading).foregroundStyle(Color.mutedInk).monospacedDigit().frame(minWidth: 14, alignment: .trailing)
+            Text(marker).font(.reading).foregroundStyle(Color.mutedForeground).monospacedDigit().frame(minWidth: 14, alignment: .trailing)
           }
           Text(block.text).font(block.heading != nil ? .title_ : block.code ? .system(size: 12.5, design: .monospaced) : .reading).lineSpacing(5)
         }
-        .foregroundStyle(Color.ink).textSelection(.enabled)
+        .foregroundStyle(Color.foreground).textSelection(.enabled)
         .padding(.leading, CGFloat(max(0, block.depth - 1)) * 18)
         .padding(.top, block.id == 0 ? 0 : block.heading != nil ? 20 : block.marker != nil ? 6 : 10)
         .direction(of: plain)

@@ -16,9 +16,6 @@ enum Motion {
 
 extension View {
   func motion(_ motion: Motion, value: some Equatable) -> some View { modifier(Moving(motion: motion, value: value)) }
-
-  /// Fades down and up while something goes on.
-  func breathing() -> some View { modifier(Breathing()) }
 }
 
 private struct Moving<Value: Equatable>: ViewModifier {
@@ -26,20 +23,4 @@ private struct Moving<Value: Equatable>: ViewModifier {
   let value: Value
   @Environment(\.accessibilityReduceMotion) private var still
   func body(content: Content) -> some View { content.animation(motion.animation(still: still), value: value) }
-}
-
-private struct Breathing: ViewModifier {
-  @Environment(\.accessibilityReduceMotion) private var still
-
-  func body(content: Content) -> some View {
-    if still {
-      content
-    } else {
-      content.phaseAnimator([1, 0.6]) { view, opacity in
-        view.opacity(opacity)
-      } animation: { _ in
-        .easeInOut(duration: 1.2)
-      }
-    }
-  }
 }

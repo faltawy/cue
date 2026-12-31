@@ -4,11 +4,12 @@ import SwiftUI
 /// Takes the whole window. Everything saves as it changes.
 struct SettingsView: View {
   enum Page: String, CaseIterable {
-    case general, transcription, coach, tools
+    case general, appearance, transcription, coach, tools
 
     var symbol: String {
       switch self {
       case .general: "gearshape"
+      case .appearance: "paintpalette"
       case .transcription: "waveform"
       case .coach: "bubble.left"
       case .tools: "wrench.and.screwdriver"
@@ -28,7 +29,8 @@ struct SettingsView: View {
           if let notice = app.notice { Notice(text: notice) }
           switch page {
           case .general: GeneralSettings(app: app, settings: app.settings)
-          case .transcription: TranscriptionSettings(settings: app.settings)
+          case .appearance: AppearanceSettings(settings: app.settings)
+          case .transcription: TranscriptionSettings(settings: app.settings, people: app.library.people)
           case .coach: CoachSettings(settings: app.settings)
           case .tools: ToolSettings(app: app, settings: app.settings)
           }
@@ -38,7 +40,7 @@ struct SettingsView: View {
       .id(page)
       .frame(maxWidth: .infinity, maxHeight: .infinity)
     }
-    .foregroundStyle(Color.ink)
+    .foregroundStyle(Color.foreground)
   }
 
   private var navigation: some View {
@@ -71,11 +73,11 @@ private struct PageRow: View {
   var body: some View {
     Button(action: open) {
       HStack(spacing: 8) {
-        Image(systemName: page.symbol).font(.system(size: 12)).foregroundStyle(Color.mutedInk).frame(width: 18)
-        Text(page.rawValue.capitalizedFirst).font(selected ? .uiMedium : .ui).foregroundStyle(Color.ink)
+        Image(systemName: page.symbol).font(.system(size: 12)).foregroundStyle(Color.mutedForeground).frame(width: 18)
+        Text(page.rawValue.capitalizedFirst).font(selected ? .uiMedium : .ui).foregroundStyle(Color.foreground)
       }
       .frame(maxWidth: .infinity, alignment: .leading).padding(.horizontal, 10).frame(height: 32)
-      .background(Color.ink.opacity(selected ? 0.08 : hovering ? 0.04 : 0), in: .rect(cornerRadius: Radius.control)).contentShape(.rect)
+      .sidebarRow(selected: selected, hovering: hovering)
     }
     .buttonStyle(.bare).onHover { hovering = $0 }.accessibilityAddTraits(selected ? .isSelected : [])
   }
@@ -93,6 +95,9 @@ private struct GeneralSettings: View {
     SettingSwitch(
       title: "Use your calendar", detail: "Names recordings after your meetings, tells the coach who is invited, and shows what's next.",
       isOn: Binding(get: { settings.usesCalendar }, set: { on in Task { await app.useCalendar(on) } }))
+    SettingSwitch(
+      title: "Hide Cue while recording", detail: "Keeps it out of screenshots and out of the screen you share. Turn it off to take a screenshot.",
+      isOn: $settings.hidden)
     SettingSwitch(
       title: "Tell me when a summary is ready", detail: "A notification, when you are in another app.",
       isOn: Binding(get: { settings.notifies }, set: { on in Task { await app.notify(on) } }))
@@ -151,14 +156,15 @@ private struct UpdateRow: View {
 
 private struct TranscriptionSettings: View {
   @Bindable var settings: Settings
+  let people: [String]
 
   var body: some View {
     VStack(alignment: .leading, spacing: 8) {
       SettingHeading(title: "Provider", detail: "Turns the call into text. Switch whenever you like; each keeps its own key.")
       ForEach(SpeechProvider.allCases) { ProviderRow(provider: $0, settings: settings) }
     }
-    SettingRow(title: "Names and words", detail: "People, companies and products to spell right, separated by commas.") {
-      SettingField(prompt: "For example: Acme, Khaled", text: $settings.words, lines: 1...4)
+    SettingRow(title: "Names and words", detail: "People, companies and products to spell right.") {
+      TagField(prompt: "For example: Acme, Khaled", known: people, tags: $settings.terms)
     }
   }
 }
@@ -176,7 +182,8 @@ private struct ProviderRow: View {
         settings.speech = provider
       } label: {
         HStack(spacing: 10) {
-          Image(systemName: selected ? "checkmark.circle.fill" : "circle").font(.system(size: 14)).foregroundStyle(selected ? Color.ink : .faintInk)
+          Image(systemName: selected ? "checkmark.circle.fill" : "circle").font(.system(size: 14)).foregroundStyle(
+            selected ? Color.primary : .mutedForeground)
           SettingHeading(title: provider.name, detail: provider.detail)
           Spacer(minLength: 0)
         }
@@ -186,59 +193,83 @@ private struct ProviderRow: View {
       if selected {
         Group {
           if let local = provider.local {
-            LocalLanguagePicker(speech: local, language: $settings.language).id(provider)
+            LocalLanguagePicker(speech: local, chosen: $settings.languages).id(provider)
           } else {
             KeyField(account: provider.rawValue)
             Text("The call's audio goes to \(provider.name) and nowhere else. The key stays in your Keychain.").font(.label).foregroundStyle(
-              Color.mutedInk)
+              Color.mutedForeground)
           }
         }
       }
     }
-    .padding(12).background(Color.card, in: .rect(cornerRadius: Radius.card)).outline(selected ? .ink : .line, Radius.card)
+    .padding(12).background(Color.card, in: .rect(cornerRadius: Radius.xl)).outline(selected ? .primary : .border, Radius.xl)
   }
 }
 
-/// The language to listen for, which has to be on this Mac first.
+/// The languages to listen for, which have to be on this Mac first.
 private struct LocalLanguagePicker: View {
   let speech: any LocalSpeech.Type
-  @Binding var language: Locale
+  @Binding var chosen: [Locale]
   @State private var languages: [Locale] = []
-  @State private var ready: Bool?
+  @State private var missing: [Locale] = []
+  @State private var ready = false
   @State private var downloading = false
   @State private var problem: String?
 
   var body: some View {
+    Group {
+      if speech.takesSeveral {
+        TagField(prompt: "Add a language", known: languages.map(LocalLanguage.name), anything: false, tags: names)
+      } else {
+        Choice(label: "Language", options: languages.map { ($0, LocalLanguage.name(of: $0)) }, selection: first)
+      }
+    }
+    .task(id: chosen) { await look() }
     HStack(spacing: 8) {
-      Choice(label: "Language", options: languages.map { ($0, LocalLanguage.name(of: $0)) }, selection: $language)
       if downloading {
         ProgressView().controlSize(.small)
-        Text("Downloading…").font(.label).foregroundStyle(Color.mutedInk)
-      } else if ready == false {
-        Button("Download") { download() }.buttonStyle(.cue(.primary))
-      } else if ready == true {
-        Label("Ready", systemImage: "checkmark").font(.label).foregroundStyle(Color.mutedInk)
+        Text("Downloading…").font(.label).foregroundStyle(Color.mutedForeground)
+      } else if !missing.isEmpty {
+        Button("Download \(missing.map(LocalLanguage.name).formatted())") { download() }.buttonStyle(.cue(.primary))
+      } else if ready {
+        Label(chosen.count > 1 && speech.takesSeveral ? "Ready. Cue hears which one is spoken." : "Ready", systemImage: "checkmark").font(.label)
+          .foregroundStyle(Color.mutedForeground)
       }
-    }
-    .task(id: language) {
-      (ready, problem) = (nil, nil)
-      if languages.isEmpty { languages = await speech.languages() }
-      // The Mac's own language may be written another way, such as en_EG.
-      if !languages.contains(language) {
-        let codes = [language.language.languageCode, .english]
-        language = codes.lazy.compactMap { code in languages.first { $0.language.languageCode == code } }.first ?? language
-      }
-      ready = await speech.isReady(language)
     }
     if let problem { Notice(text: problem) }
+  }
+
+  private var names: Binding<[String]> {
+    Binding {
+      chosen.map(LocalLanguage.name)
+    } set: { names in
+      chosen = names.compactMap { name in languages.first { LocalLanguage.name(of: $0) == name } }
+    }
+  }
+  private var first: Binding<Locale> { Binding(get: { chosen.first ?? .current }, set: { chosen = [$0] }) }
+
+  private func look() async {
+    problem = nil
+    if languages.isEmpty { languages = await speech.languages() }
+    // The Mac writes its languages its own way, such as en_EG.
+    let known = chosen.compactMap { language in
+      languages.contains(language) ? language : languages.first { $0.language.languageCode == language.language.languageCode }
+    }
+    if known != chosen, !known.isEmpty { chosen = known }
+    let wanted = speech.takesSeveral ? known : Array(known.prefix(1))
+    let here = await speech.ready(wanted)
+    (missing, ready) = (wanted.filter { !here.contains($0) }, !here.isEmpty)
   }
 
   private func download() {
     downloading = true
     Task {
-      do { try await speech.download(language) } catch { problem = "Couldn't download it: \(error.localizedDescription)" }
-      ready = await speech.isReady(language)
-      downloading = false
+      do { for language in missing { try await speech.download(language) } } catch {
+        problem = "Couldn't download it: \(error.localizedDescription)"
+      }
+      let failed = problem
+      await look()
+      (problem, downloading) = (failed, false)
     }
   }
 }

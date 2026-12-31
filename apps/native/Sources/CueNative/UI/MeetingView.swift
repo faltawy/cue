@@ -47,9 +47,11 @@ struct MeetingView: View {
   private var header: some View {
     HStack(spacing: 8) {
       VStack(alignment: .leading, spacing: 0) {
-        TextField("Untitled", text: $meeting.title).textFieldStyle(.plain).font(.strong).foregroundStyle(Color.ink)
-        Text(meeting.date.formatted(.dateTime.weekday(.abbreviated).day().month().hour().minute())).font(.caption_).foregroundStyle(Color.mutedInk)
-          .monospacedDigit()
+        TextField("Untitled", text: $meeting.title).textFieldStyle(.plain).font(.strong).foregroundStyle(Color.foreground)
+        Text(meeting.date.formatted(.dateTime.weekday(.abbreviated).day().month().hour().minute())).font(.caption_).foregroundStyle(
+          Color.mutedForeground
+        )
+        .monospacedDigit()
       }
       RecordButton(app: app)
       MenuButton("More", "ellipsis", items: options)
@@ -64,6 +66,12 @@ struct MeetingView: View {
       MenuItem(
         title: unwritten ? "Write summary" : "Write summary again", symbol: "text.badge.checkmark", disabled: silent || live || meeting.summarizing
       ) { Task { await app.summarize(meeting) } },
+      MenuItem(
+        title: "Write transcript again", symbol: "waveform", disabled: live || meeting.rewriting != nil || Rewriter.sides(of: meeting) == nil
+      ) {
+        tab = .transcript
+        Task { await app.rewrite(meeting) }
+      },
       MenuItem(title: "Copy summary", symbol: "doc.on.doc", disabled: unwritten) { copyText(meeting.summary) },
       MenuItem(title: "Copy transcript", symbol: "text.quote", disabled: silent) { copyText(meeting.text(of: meeting.transcript.lines)) },
       MenuItem(title: "Share summary…", symbol: "square.and.arrow.up", disabled: unwritten) { share(meeting.summary) }, .divider,
@@ -95,7 +103,7 @@ struct MeetingView: View {
         EmptyState(title: "No summary yet", text: "Cue writes one when a recording ends.")
       } else {
         VStack(spacing: 12) {
-          Text("No summary yet").font(.title_).foregroundStyle(Color.ink)
+          Text("No summary yet").font(.title_).foregroundStyle(Color.foreground)
           Button("Write summary") { Task { await app.summarize(meeting) } }.buttonStyle(.cue(.primary)).disabled(live)
         }
         .frame(maxHeight: .infinity)
@@ -111,9 +119,11 @@ struct MeetingView: View {
   }
 
   private func editor(_ text: Binding<String>, prompt: String) -> some View {
-    TextEditor(text: text).font(.reading).lineSpacing(5).foregroundStyle(Color.ink).tint(Color.ink).scrollContentBackground(.hidden)
+    TextEditor(text: text).font(.reading).lineSpacing(5).foregroundStyle(Color.foreground).tint(Color.foreground).scrollContentBackground(.hidden)
       .overlay(alignment: .topLeading) {
-        if text.wrappedValue.isEmpty { Text(prompt).font(.reading).foregroundStyle(Color.faintInk).padding(.leading, 5).allowsHitTesting(false) }
+        if text.wrappedValue.isEmpty {
+          Text(prompt).font(.reading).foregroundStyle(Color.mutedForeground).padding(.leading, 5).allowsHitTesting(false)
+        }
       }
       .frame(maxWidth: 730).padding(.horizontal, 19).padding(.top, 20).frame(maxWidth: .infinity, maxHeight: .infinity)
   }
@@ -161,7 +171,11 @@ struct TranscriptView: View {
       if !meeting.audio.isEmpty, !app.isRecording(meeting), app.player.duration > 0 {
         PlayerBar(player: app.player).padding(.horizontal, 16).padding(.top, 10)
       }
-      if meeting.transcript.all.isEmpty {
+      if let done = meeting.rewriting {
+        EmptyState(
+          title: "Writing the transcript again…", text: "\(done.formatted(.percent.precision(.fractionLength(0)))). You can keep using Cue meanwhile."
+        )
+      } else if meeting.transcript.all.isEmpty {
         EmptyState(
           title: app.isRecording(meeting) ? "Listening…" : "No transcript",
           text: app.isRecording(meeting) ? "Words appear here as people speak." : "Press Record when the call begins.")
@@ -172,7 +186,7 @@ struct TranscriptView: View {
               // One list, so a line that is finished stays where it was being spoken.
               ForEach(meeting.transcript.all) { line in
                 row(line, live: meeting.transcript.speaking[line.side]?.id == line.id).padding(8)
-                  .background(marked == line.id ? Color.muted : .clear, in: .rect(cornerRadius: Radius.control)).padding(-8).id(line.id)
+                  .background(marked == line.id ? Color.muted : .clear, in: .rect(cornerRadius: Radius.md)).padding(-8).id(line.id)
               }
             }
             .frame(maxWidth: 720).padding(.horizontal, 24).padding(.vertical, 20).frame(maxWidth: .infinity)
@@ -193,11 +207,8 @@ struct TranscriptView: View {
   /// Who a voice could be: people of this meeting, then those of the others, the latest first.
   private var known: (here: [String], elsewhere: [String]) {
     var seen = Set<String>()
-    func people(_ meeting: Meeting) -> [String] {
-      ((meeting.event?.people ?? []) + meeting.names.values.sorted()).filter { !$0.isEmpty && seen.insert($0).inserted }
-    }
-    let here = people(meeting)
-    return (here, Array(app.library.meetings.flatMap(people).prefix(40)))
+    let here = meeting.people.filter { seen.insert($0).inserted }
+    return (here, app.library.people.filter { !seen.contains($0) })
   }
 
   private func row(_ line: Line, live: Bool) -> some View {
@@ -230,9 +241,9 @@ struct VoiceName: View {
   }
 
   var body: some View {
-    TextField(text: $name, prompt: Text("Who is this?").foregroundStyle(Color.faintInk)) { EmptyView() }
-      .textFieldStyle(.plain).font(.labelMedium).foregroundStyle(Color.ink).focused($typing).frame(width: 164)
-      .padding(.horizontal, 8).frame(height: 24).background(Color.card, in: .rect(cornerRadius: Radius.segment)).outline(.fieldLine, Radius.segment)
+    TextField(text: $name, prompt: Text("Who is this?").foregroundStyle(Color.mutedForeground)) { EmptyView() }
+      .textFieldStyle(.plain).font(.labelMedium).foregroundStyle(Color.foreground).focused($typing).frame(width: 164)
+      .padding(.horizontal, 8).frame(height: 24).background(Color.card, in: .rect(cornerRadius: Radius.sm)).outline(.input, Radius.sm)
       .background { MenuAnchor(menu: menu) }
       .onSubmit { if !menu.pickHighlighted() { finish(name) } }
       .onExitCommand { done(nil) }
@@ -293,10 +304,12 @@ struct LineView: View {
           Button(name) { rename?() }.buttonStyle(.bare).font(.labelMedium).foregroundStyle(color).allowsHitTesting(rename != nil).help(
             "Name this voice")
         }
-        Button(line.time) { play?() }.buttonStyle(.bare).font(.caption_).monospacedDigit().foregroundStyle(playing ? Color.ink : .faintInk)
-          .allowsHitTesting(play != nil).help("Play from here")
+        Button(line.time) { play?() }.buttonStyle(.bare).font(.caption_).monospacedDigit().foregroundStyle(
+          playing ? Color.foreground : .mutedForeground
+        )
+        .allowsHitTesting(play != nil).help("Play from here")
       }
-      Text(line.text).font(.reading).lineSpacing(4).foregroundStyle(live ? Color.mutedInk : .ink).textSelection(.enabled)
+      Text(line.text).font(.reading).lineSpacing(4).foregroundStyle(live ? Color.mutedForeground : .foreground).textSelection(.enabled)
     }
     .contextMenu {
       Button("Translate") { translating = true }
@@ -306,7 +319,7 @@ struct LineView: View {
     .direction(of: line.text)
   }
 
-  private var color: Color { line.side == .me ? .ink : Color.speakers[((line.speaker ?? 1) - 1 + Color.speakers.count) % Color.speakers.count] }
+  private var color: Color { line.side == .me ? .foreground : .voice(line.speaker ?? 1) }
 }
 
 private struct PlayerBar: View {
@@ -317,17 +330,17 @@ private struct PlayerBar: View {
       Button {
         player.toggle()
       } label: {
-        Image(systemName: player.playing ? "pause.fill" : "play.fill").font(.system(size: 11)).foregroundStyle(Color.onPrimary).frame(
+        Image(systemName: player.playing ? "pause.fill" : "play.fill").font(.system(size: 11)).foregroundStyle(Color.primaryForeground).frame(
           width: 28, height: 28
         )
-        .background(Color.primaryFill, in: .circle)
+        .background(Color.primary, in: .circle)
       }
       .buttonStyle(.bare).help(player.playing ? "Pause" : "Play")
       time(player.time)
       GeometryReader { area in
         ZStack(alignment: .leading) {
-          Capsule().fill(Color.pressed)
-          Capsule().fill(Color.ink).frame(width: area.size.width * player.time / max(player.duration, 1))
+          Capsule().fill(Color.input)
+          Capsule().fill(Color.foreground).frame(width: area.size.width * player.time / max(player.duration, 1))
         }
         .frame(height: 4).frame(maxHeight: .infinity).contentShape(.rect)
         .pointerStyle(.link)
@@ -336,10 +349,10 @@ private struct PlayerBar: View {
       .environment(\.layoutDirection, .leftToRight)
       time(player.duration)
     }
-    .padding(.horizontal, 10).frame(height: 40).background(Color.card, in: .rect(cornerRadius: Radius.card)).outline(.line, Radius.card)
+    .padding(.horizontal, 10).frame(height: 40).background(Color.card, in: .rect(cornerRadius: Radius.xl)).outline(.border, Radius.xl)
   }
 
   private func time(_ seconds: TimeInterval) -> some View {
-    Text(Line(side: .me, start: seconds, text: "").time).font(.caption_).monospacedDigit().foregroundStyle(Color.mutedInk)
+    Text(Line(side: .me, start: seconds, text: "").time).font(.caption_).monospacedDigit().foregroundStyle(Color.mutedForeground)
   }
 }

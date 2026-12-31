@@ -20,7 +20,7 @@ enum SpeechProvider: String, CaseIterable, Identifiable {
     case .soniox, .deepgram: "Tells the people on the other side apart."
     case .elevenLabs: "Shows everyone on the other side as one voice."
     case .tiny:
-      "Free and private: works offline on this Mac, without a key. One language per call, and fewer words right than the services above."
+      "Free and private: works offline on this Mac, without a key. Gets fewer words right than the services above."
     case .mac: "Free and private: macOS's own. Fine for clear English; it misses most of an Arabic call."
     }
   }
@@ -42,8 +42,8 @@ enum SpeechProvider: String, CaseIterable, Identifiable {
     case .soniox: service = Soniox(key: key, separateSpeakers: separateSpeakers, terms: terms)
     case .deepgram: service = Deepgram(key: key, separateSpeakers: separateSpeakers, terms: terms)
     case .elevenLabs: service = ElevenLabs(key: key, terms: terms)
-    case .tiny: return TinyTranscriber(language: setup.language, terms: terms)
-    case .mac: return MacTranscriber(language: setup.language, terms: terms)
+    case .tiny: return TinyTranscriber(languages: setup.languages, terms: terms)
+    case .mac: return MacTranscriber(language: setup.languages.first ?? .current, terms: terms)
     }
     return Transcriber(name: name, service: service, endpoint: endpoint)
   }
@@ -54,7 +54,7 @@ struct SpeechSetup: Sendable {
   /// Names and words to expect.
   var terms: [String] = []
   /// Only for the ones on this Mac; the services hear every language.
-  var language = Locale.current
+  var languages = [Locale.current]
 }
 
 enum SpeechSignal: Equatable {

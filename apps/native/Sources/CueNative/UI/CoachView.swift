@@ -23,18 +23,18 @@ struct CoachView: View {
               ? "I can look through past meetings, files and tools, and tell you where things stand before it starts."
               : "Ask anything about this meeting.")
       } else {
-        ScrollView {
+        ChatScroller {
           VStack(alignment: .leading, spacing: 14) {
             ForEach(meeting.chat) { message in
               MessageView(message: message, coach: coach, meeting: meeting) { app.show($0, in: meeting) }
             }
-            ForEach(coach.approvals) { ApprovalCard(approval: $0, coach: coach) }
+            ForEach(coach.approvals) { approval in Confirmation(approval: approval) { coach.answer(approval, yes: $0) } }
             if coach.answering, meeting.chat.last?.kind == .question { waiting("Thinking…") }
             if coach.reviewing { waiting("Reviewing the meeting…") }
           }
           .padding(16)
         }
-        .defaultScrollAnchor(.bottom)
+        .id(meeting.id)
       }
       Composer(app: app, meeting: meeting, live: live, next: lastAnswer?.next)
     }
@@ -43,21 +43,21 @@ struct CoachView: View {
   /// What the user wants from the meeting, in its own line at the top. Only the coach sees it.
   private var goal: some View {
     HStack(spacing: 8) {
-      Image(systemName: "scope").font(.system(size: 12)).foregroundStyle(Color.mutedInk)
-      TextField(text: $meeting.goal, prompt: Text("What do you want from this meeting?").foregroundStyle(Color.faintInk)) { EmptyView() }
-        .textFieldStyle(.plain).font(.ui).foregroundStyle(Color.ink).focused($typingGoal).onSubmit { typingGoal = false }
+      Image(systemName: "scope").font(.system(size: 12)).foregroundStyle(Color.mutedForeground)
+      TextField(text: $meeting.goal, prompt: Text("What do you want from this meeting?").foregroundStyle(Color.mutedForeground)) { EmptyView() }
+        .textFieldStyle(.plain).font(.ui).foregroundStyle(Color.foreground).focused($typingGoal).onSubmit { typingGoal = false }
         .onExitCommand { typingGoal = false }.help("Your goal. Only the coach sees it.")
     }
     .padding(.horizontal, 16).frame(height: 34).hairline(.bottom)
     .onAppear { typingGoal = editingGoal }.onChange(of: typingGoal) { if !typingGoal { editingGoal = false } }
   }
 
-  private func waiting(_ text: String) -> some View { Text(text).font(.ui).foregroundStyle(Color.mutedInk).breathing() }
+  private func waiting(_ text: String) -> some View { Text(text).font(.ui).foregroundStyle(Color.mutedForeground).shimmer() }
 
   private var header: some View {
     HStack(spacing: 6) {
-      Text("Coach").font(.strong).foregroundStyle(Color.ink)
-      if meeting.intent != .general { Text(meeting.intent.name).font(.label).foregroundStyle(Color.mutedInk) }
+      Text("Coach").font(.strong).foregroundStyle(Color.foreground)
+      if meeting.intent != .general { Text(meeting.intent.name).font(.label).foregroundStyle(Color.mutedForeground) }
       Spacer()
       if meeting.quiet, live { Button("Quiet") { meeting.quiet = false }.buttonStyle(.cue(.ghost)).help("Let the coach speak up again") }
       MenuButton("Coach options", "ellipsis", items: options)
@@ -100,27 +100,55 @@ private struct MessageView: View {
   let coach: Coach
   let meeting: Meeting
   let open: (String) -> Void
+  @State private var hovering = false
+
+  private var last: Bool { meeting.chat.last { $0.kind == message.kind }?.id == message.id }
 
   /// What came with a question.
   private var extras: [String] { (message.attached ?? []) + (message.images.map { [$0 == 1 ? "1 image" : "\($0) images"] } ?? []) }
+
+  private var sources: [Source] {
+    var seen = Set<URL>()
+    return (message.steps ?? []).flatMap { $0.sources ?? [] }.filter { seen.insert($0.url).inserted }
+  }
 
   var body: some View {
     switch message.kind {
     case .question:
       VStack(alignment: .trailing, spacing: 4) {
-        Text(message.text).font(.reading).foregroundStyle(Color.ink).textSelection(.enabled)
-          .padding(.horizontal, 12).padding(.vertical, 8).background(Color.muted, in: .rect(cornerRadius: Radius.card))
-        if !extras.isEmpty { Text(extras.joined(separator: " · ")).font(.caption_).foregroundStyle(Color.mutedInk).lineLimit(2) }
+        HStack(alignment: .bottom, spacing: 2) {
+          HStack(spacing: 0) {
+            MessageAction.copy(message.text)
+            MessageAction("Change and ask again", "pencil") {
+              coach.rewind(to: message)
+              coach.draft = message.text
+            }
+            .disabled(coach.answering)
+          }
+          .opacity(hovering ? 1 : 0).motion(.hover, value: hovering)
+          Text(message.text).font(.reading).foregroundStyle(Color.foreground).textSelection(.enabled)
+            .padding(.horizontal, 12).padding(.vertical, 8).background(Color.muted, in: .rect(cornerRadius: Radius.xl))
+        }
+        if !extras.isEmpty { Text(extras.joined(separator: " · ")).font(.caption_).foregroundStyle(Color.mutedForeground).lineLimit(2) }
       }
-      .frame(maxWidth: .infinity, alignment: .trailing)
+      .frame(maxWidth: .infinity, alignment: .trailing).contentShape(.rect).onHover { hovering = $0 }
     case .answer:
       let answer = Answer(message.text)
       VStack(alignment: .leading, spacing: 10) {
-        if let steps = message.steps { StepList(steps: steps) }
+        if message.thought != nil || message.steps != nil { Trace(thought: message.thought, steps: message.steps ?? []) }
         if !answer.text.isEmpty { MarkdownText(answer.text, keepsLines: true) }
         if let move = answer.move { MoveCard(move: move, open: open) }
         if let talk = message.talk, !message.text.isEmpty { TalkBars(talk: talk) }
+        if !sources.isEmpty { Sources(sources: sources) }
+        if !message.text.isEmpty, !(last && coach.answering) {
+          HStack(spacing: 0) {
+            MessageAction.copy(answer.plain)
+            if last { MessageAction("Answer again", "arrow.clockwise") { Task { await coach.again() } }.disabled(coach.answering) }
+          }
+          .padding(.leading, -8).opacity(last || hovering ? 1 : 0).motion(.hover, value: hovering)
+        }
       }
+      .frame(maxWidth: .infinity, alignment: .leading).contentShape(.rect).onHover { hovering = $0 }
     case .nudge:
       if let move = message.move { MoveCard(move: move, accent: true, useful: message.useful, rate: { coach.rate(message, useful: $0) }, open: open) }
     case .change:
@@ -129,7 +157,7 @@ private struct MessageView: View {
         Text(message.text).lineLimit(2)
         if coach.undos[message.id] != nil { Button("Undo") { coach.undo(message) }.buttonStyle(.cue(.ghost)) }
       }
-      .font(.label).foregroundStyle(Color.mutedInk)
+      .font(.label).foregroundStyle(Color.mutedForeground)
     case .wrapUp:
       if let wrapUp = message.wrapUp {
         WrapUpCard(wrapUp: wrapUp, talk: message.talk, addToNotes: { meeting.notes += (meeting.notes.isEmpty ? "" : "\n\n") + $0 }, open: open)

@@ -8,7 +8,7 @@ enum CueNative {
 
   static func main() {
     // Not an async main: the app would then run inside one main-actor job, and no other could ever start.
-    if ["transcribe", "ask", "summarize", "watch", "coach", "import"].contains(CommandLine.arguments.dropFirst().first) {
+    if ["transcribe", "rewrite", "ask", "summarize", "watch", "coach", "import"].contains(CommandLine.arguments.dropFirst().first) {
       Task {
         await CommandLineTools.run(Array(CommandLine.arguments.dropFirst()))
         exit(0)
@@ -51,15 +51,14 @@ enum CueNative {
 
 @MainActor
 final class AppDelegate: NSObject, NSApplicationDelegate {
-  private lazy var app = AppModel(library: isDemo ? Demo.library() : Library(root: Library.defaultRoot))
-  private let isDemo = CommandLine.arguments.contains("demo")
+  private lazy var app = AppModel(library: Demo.isOn ? Demo.library() : Library(root: Library.defaultRoot))
   private var window: NSWindow!
   private var capsule: CapsuleWindow!
   private var hotKey: HotKey?
   private var menuBar: MenuBar?
 
   func applicationDidFinishLaunching(_: Notification) {
-    if !isDemo, app.library.meetings.isEmpty, FileManager.default.fileExists(atPath: CueImport.source.appending(path: "app.db").path) {
+    if !Demo.isOn, app.library.meetings.isEmpty, FileManager.default.fileExists(atPath: CueImport.source.appending(path: "app.db").path) {
       app.importFromCue()
     }
 
@@ -79,12 +78,13 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     view.safeAreaRegions = []  // The headers line up with the window's buttons by themselves.
     window.contentView = view
     window.center()
-    if !isDemo { window.setFrameAutosaveName("main") }
+    if !Demo.isOn { window.setFrameAutosaveName("main") }
 
+    watchLook()
     app.openMain = { [weak self] in self?.showMain() }
-    if isDemo { Demo.show(app, in: window) }
+    if Demo.isOn { Demo.show(app, in: window) }
     if Demo.snapshot(of: window) { return }
-    if !isDemo {
+    if !Demo.isOn {
       app.settings.adoptFromCue()
       capsule = CapsuleWindow(app: app)
       menuBar = MenuBar(app: app)
@@ -92,12 +92,13 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
       app.watchCalls()
       app.watchCalendar()
       app.watchUpdates()
+      app.completeSpeech()
       hotKey = HotKey(kVK_ANSI_K, cmdKey | shiftKey) { [weak self] in self?.summon() }
     }
     watchApp()
     NotificationCenter.default.addObserver(forName: NSWindow.didBecomeKeyNotification, object: nil, queue: .main) { [weak self] note in
       // Sheets and dialogs are windows of their own.
-      MainActor.assumeIsolated { if self?.app.recorder.state != .idle { (note.object as? NSWindow)?.sharingType = .none } }
+      MainActor.assumeIsolated { if self?.app.hides == true { (note.object as? NSWindow)?.sharingType = .none } }
     }
     showMain()
     // Typing starts nowhere, instead of in the title, where the first key would replace it.
@@ -120,7 +121,23 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     NSApplication.shared.activate()
   }
 
-  /// While recording, nothing Cue shows can be seen by people the screen is shared with. The small window is on top of
+  private func watchLook() {
+    withObservationTracking {
+      Look.current.theme = Demo.isOn ? Demo.theme ?? app.settings.look : app.settings.look
+      if !Demo.isOn {
+        NSApp.appearance =
+          switch app.settings.appearance {
+          case .system: nil
+          case .light: NSAppearance(named: .aqua)
+          case .dark: NSAppearance(named: .darkAqua)
+          }
+      }
+    } onChange: {
+      Task { @MainActor in self.watchLook() }
+    }
+  }
+
+  /// While recording, nothing Cue shows can be seen by people the screen is shared with, unless the settings allow it. The small window is on top of
   /// other apps during a call, and wherever the user is when it has something to ask.
   private func watchApp() {
     withObservationTracking(updateWindows) { Task { @MainActor in self.watchApp() } }
@@ -128,7 +145,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
 
   private func updateWindows() {
     let recording = app.recorder.state != .idle
-    window?.sharingType = recording ? .none : .readOnly
+    window?.sharingType = app.hides ? .none : .readOnly
+    capsule?.hides = app.settings.hidden
     let asks = recording ? app.callEnded : app.callOffer != nil
     menuBar?.update()
     capsule?.show(asks || recording && !NSApp.isActive)

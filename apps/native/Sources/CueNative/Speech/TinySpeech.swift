@@ -3,7 +3,8 @@ import CryptoKit
 import Foundation
 
 /// TinyASR (github.com/dkaraush/tinyasr): small models that listen for one language on this Mac. No key, no cost, and the call
-/// never leaves it. On real calls it got more words right than macOS's own recognition, above all in Arabic.
+/// never leaves it. On real calls it got more words right than macOS's own recognition, above all in Arabic. With several
+/// languages to choose from, it hears which one is being spoken.
 enum TinySpeech: LocalSpeech {
   private static let source = "https://huggingface.co/TelegramMessenger/TinyASR/resolve/0b8ad96c026b90e3d47e20fa2b3d7b0c87a68239/models"
   private static let folder = URL.applicationSupportDirectory.appending(path: "Cue Native/Speech")
@@ -51,6 +52,11 @@ enum TinySpeech: LocalSpeech {
   /// Finds where someone is speaking.
   private static let voices = (file: "silero_vad.onnx", checksum: "4f4fd094f7d05a852d037c5c190c91fd2c0b87047f4f788da63ad7322e7fbc13")
 
+  /// Hears which language is spoken.
+  private static let detector = (file: "tinylid.bin", checksum: "40237963d6012b31ac8a62a3efe887f0a1a1a07ed6dd99bf0b3e48b739029876")
+
+  static let takesSeveral = true
+
   static func languages() -> [Locale] {
     models.keys.flatMap { $0.split(separator: "-") }.reduce(into: Set()) { $0.insert(String($1)) }.map { Locale(identifier: $0) }.sorted {
       LocalLanguage.name(of: $0).localizedStandardCompare(LocalLanguage.name(of: $1)) == .orderedAscending
@@ -59,13 +65,24 @@ enum TinySpeech: LocalSpeech {
 
   static func isReady(_ language: Locale) -> Bool {
     guard let model = model(for: language) else { return false }
-    return [model.file, voices.file].allSatisfy { FileManager.default.fileExists(atPath: folder.appending(path: $0).path) }
+    return has(model.file) && has(voices.file)
   }
 
   static func download(_ language: Locale) async throws {
     guard let model = model(for: language) else { throw CueError("TinyASR doesn't know this language.") }
+    try await fetch([model, voices, detector])
+  }
+
+  /// For languages that were here before Cue could tell them apart.
+  static func completeDownloads() async throws {
+    if has(voices.file), !has(detector.file) { try await fetch([detector]) }
+  }
+
+  private static func has(_ file: String) -> Bool { FileManager.default.fileExists(atPath: folder.appending(path: file).path) }
+
+  private static func fetch(_ files: [(file: String, checksum: String)]) async throws {
     try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
-    for (file, checksum) in [model, voices] where !FileManager.default.fileExists(atPath: folder.appending(path: file).path) {
+    for (file, checksum) in files where !has(file) {
       let (packed, response) = try await URLSession.shared.download(from: URL(string: "\(source)/\(file).gz")!)
       defer { try? FileManager.default.removeItem(at: packed) }
       guard (response as? HTTPURLResponse)?.statusCode == 200 else { throw CueError("the download was refused") }
@@ -79,6 +96,12 @@ enum TinySpeech: LocalSpeech {
   fileprivate static func load(_ language: Locale) throws -> TinyModel {
     guard let model = model(for: language) else { throw CueError("TinyASR doesn't know this language.") }
     return try TinyModel.open(folder.appending(path: model.file), voices: folder.appending(path: voices.file))
+  }
+
+  /// Nil while it isn't downloaded.
+  fileprivate static func loadDetector() throws -> LanguageDetector? {
+    guard has(detector.file) else { return nil }
+    return try LanguageDetector(folder.appending(path: detector.file), voices: folder.appending(path: voices.file))
   }
 
   /// Kurdish has to be told apart by its variant.
@@ -109,31 +132,63 @@ enum TinySpeech: LocalSpeech {
 
 /// A loaded model. Both sides of a call listen with the same one.
 private final class TinyModel: @unchecked Sendable {
+  private struct Loaded { weak var model: TinyModel? }
   private static let lock = NSLock()
-  nonisolated(unsafe) private static weak var last: TinyModel?
+  nonisolated(unsafe) private static var loaded: [URL: Loaded] = [:]
 
-  let file: URL
   let pointer: OpaquePointer
 
   private init(_ file: URL, voices: URL) throws {
     var reason = [CChar](repeating: 0, count: 512)
     guard let pointer = tinyasr_load_file(file.path, voices.path, &reason, reason.count) else { throw CueError(String(cString: reason)) }
-    (self.file, self.pointer) = (file, pointer)
+    self.pointer = pointer
   }
   deinit { tinyasr_free(pointer) }
 
   static func open(_ file: URL, voices: URL) throws -> TinyModel {
     try lock.withLock {
-      if let last, last.file == file { return last }
-      let new = try TinyModel(file, voices: voices)
-      last = new
-      return new
+      if let model = loaded[file]?.model { return model }
+      let model = try TinyModel(file, voices: voices)
+      loaded[file] = Loaded(model: model)
+      return model
     }
   }
 }
 
-/// One side of the call, turned into text by TinyASR.
-final class TinyTranscriber: Transcribing {
+private final class LanguageDetector {
+  private let pointer: OpaquePointer
+  private let names: [String]
+
+  init(_ file: URL, voices: URL) throws {
+    let (model, vad) = (try Data(contentsOf: file), try Data(contentsOf: voices))
+    let pointer = model.withUnsafeBytes { tinylid_load($0.bindMemory(to: UInt8.self).baseAddress, $0.count) }
+    guard let pointer else { throw CueError("the language detector is damaged") }
+    self.pointer = pointer
+    names = (0..<tinylid_num_languages(pointer)).map { String(cString: tinylid_language(pointer, $0)) }
+    _ = vad.withUnsafeBytes { tinylid_set_vad(pointer, $0.bindMemory(to: UInt8.self).baseAddress, $0.count) }
+  }
+  deinit { tinylid_free(pointer) }
+
+  /// Nil when too little was said to be sure.
+  func language(of sound: some Collection<Float>, among codes: [String]) -> String? {
+    let sound = Array(sound)
+    var speech = [Float](repeating: 0, count: sound.count)
+    let count = Int(tinylid_speech(pointer, sound, sound.count, &speech))
+    guard count >= 24_000 else { return nil }
+    var chances = [Float](repeating: 0, count: names.count)
+    guard tinylid_predict(pointer, speech, count, 16_000, 1, &chances) == 0 else { return nil }
+    // It knows a hundred languages, so what counts is how much likelier one is than the others that were chosen.
+    let among = codes.map { code in (code: code, chance: names.firstIndex(of: code).map { chances[$0] } ?? 0) }
+    guard let best = among.max(by: { $0.chance < $1.chance }), best.chance > 0.2, best.chance > 0.8 * among.map(\.chance).reduce(0, +) else {
+      return nil
+    }
+    return best.code
+  }
+}
+
+/// Turns one voice track into sentences. The library listens for one language at a time, so with several to choose from this
+/// checks what is being spoken, and hears the sentence again when it was another one.
+final class TinyListener {
   /// What the library says after each piece of sound.
   struct Heard: Decodable {
     struct Word: Decodable { let text: String }
@@ -160,15 +215,89 @@ final class TinyTranscriber: Transcribing {
     }
   }
 
+  private static let second = 16_000
+
+  private let models: [(code: String, model: TinyModel)]
+  private let detector: LanguageDetector?
+  private let terms: String
+  private var current = 0
+  private var session: OpaquePointer?
+  private var sentence = SentenceBuilder()
+  /// The last seconds, and how much of them came after the last finished sentence.
+  private var recent: [Float] = []
+  private var unfinished = 0
+  private var unchecked = 0
+  /// The words of this sentence so far are in the right language.
+  private var wordsAreRight = false
+
+  init(languages: [Locale], terms: [String]) throws {
+    models = try languages.map { (TinySpeech.code($0), try TinySpeech.load($0)) }
+    detector = models.count > 1 ? try TinySpeech.loadDetector() : nil
+    self.terms = terms.joined(separator: ", ")
+    try listen(for: 0)
+  }
+  deinit { tinyasr_session_free(session) }
+
+  func hear(_ sound: [Float]) throws -> [SpeechEvent] {
+    let events = try events(tinyasr_session_push(session, sound, sound.count))
+    guard let detector else { return events }
+    recent = (recent + sound).suffix(15 * Self.second)
+    unfinished += sound.count
+    unchecked += sound.count
+    let ended = events.contains(where: \.isFinal)
+    guard ended || unchecked >= Self.second else { return events }
+    unchecked = 0
+    defer { if ended { (unfinished, wordsAreRight) = (0, false) } }
+    let codes = models.map(\.code)
+    guard let language = detector.language(of: recent.suffix(3 * Self.second), among: codes), let heard = codes.firstIndex(of: language) else {
+      return events
+    }
+    if heard == current {
+      wordsAreRight = true
+      return events
+    }
+    // It began a little before it was noticed.
+    var length = 3 * Self.second
+    while length < min(unfinished, recent.count),
+      detector.language(of: recent.suffix(length + Self.second).prefix(2 * Self.second), among: codes) == language
+    { length += Self.second }
+    let before = wordsAreRight ? events.filter(\.isFinal) + (try finish()).filter(\.isFinal) : []
+    try listen(for: heard)
+    wordsAreRight = true
+    let missed = Array(recent.suffix(length))
+    return before + (try self.events(tinyasr_session_push(session, missed, missed.count)))
+  }
+
+  func finish() throws -> [SpeechEvent] { try events(tinyasr_session_finish(session)) + sentence.flush() }
+
+  private func listen(for index: Int) throws {
+    var reason = [CChar](repeating: 0, count: 512)
+    guard let new = tinyasr_session_new(models[index].model.pointer, models[index].code, nil, 0, 0, &reason, reason.count) else {
+      throw CueError(String(cString: reason))
+    }
+    if !terms.isEmpty { tinyasr_session_set_context(new, terms, nil, nil, 0) }
+    tinyasr_session_free(session)
+    (session, current, sentence) = (new, index, SentenceBuilder())
+  }
+
+  private func events(_ reply: UnsafePointer<CChar>?) throws -> [SpeechEvent] {
+    guard let reply else { return [] }
+    let tokens = try JSONDecoder().decode([Heard].self, from: Data(String(cString: reply).utf8)).flatMap(\.tokens)
+    return tokens.isEmpty ? [] : sentence.take(tokens)
+  }
+}
+
+/// One side of the call, turned into text by TinyASR.
+final class TinyTranscriber: Transcribing {
   let events: AsyncStream<SpeechEvent>
   private let out: AsyncStream<SpeechEvent>.Continuation
   private let audio: AsyncStream<Data>
   private let input: AsyncStream<Data>.Continuation
-  private let language: Locale
+  private let languages: [Locale]
   private let terms: [String]
 
-  init(language: Locale, terms: [String]) {
-    (self.language, self.terms) = (language, terms)
+  init(languages: [Locale], terms: [String]) {
+    (self.languages, self.terms) = (languages, terms)
     (events, out) = AsyncStream.makeStream(of: SpeechEvent.self)
     (audio, input) = AsyncStream.makeStream(of: Data.self)
   }
@@ -180,30 +309,16 @@ final class TinyTranscriber: Transcribing {
   private func run() async {
     defer { out.finish() }
     do {
-      let model = try TinySpeech.load(language)
-      defer { withExtendedLifetime(model) {} }
-      var reason = [CChar](repeating: 0, count: 512)
-      guard let session = tinyasr_session_new(model.pointer, TinySpeech.code(language), nil, 0, 0, &reason, reason.count) else {
-        throw CueError(String(cString: reason))
-      }
-      defer { tinyasr_session_free(session) }
-      if !terms.isEmpty { tinyasr_session_set_context(session, terms.joined(separator: ", "), nil, nil, 0) }
-      var sentence = SentenceBuilder()
-      for await data in audio {
-        let samples = data.withUnsafeBytes { $0.bindMemory(to: Int16.self).map { Float($0) / 32_768 } }
-        try emit(tinyasr_session_push(session, samples, samples.count), &sentence)
-      }
-      try emit(tinyasr_session_finish(session), &sentence)
-      sentence.flush().forEach { out.yield($0) }
+      let listener = try TinyListener(languages: languages, terms: terms)
+      for await data in audio { try listener.hear(data.samples).forEach { out.yield($0) } }
+      try listener.finish().forEach { out.yield($0) }
     } catch {
       out.yield(.failed("TinyASR couldn't write down the call: \(error.localizedDescription)"))
     }
   }
+}
 
-  private func emit(_ reply: UnsafePointer<CChar>?, _ sentence: inout SentenceBuilder) throws {
-    guard let reply else { return }
-    let heard = try JSONDecoder().decode([Heard].self, from: Data(String(cString: reply).utf8))
-    let tokens = heard.flatMap(\.tokens)
-    if !tokens.isEmpty { sentence.take(tokens).forEach { out.yield($0) } }
-  }
+extension Data {
+  /// Of 16-bit sound.
+  var samples: [Float] { withUnsafeBytes { $0.bindMemory(to: Int16.self).map { Float($0) / 32_768 } } }
 }

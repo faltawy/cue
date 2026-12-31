@@ -74,3 +74,11 @@ import Testing
   #expect(Event.current(in: day, at: now + 37 * 60)?.title == "Review")
   #expect(Event.current(in: [day[2]], at: now) == nil)
 }
+
+@Test @MainActor func aMeetingTellsItsFirstPoints() {
+  let meeting = Library(root: FileManager.default.temporaryDirectory.appending(path: UUID().uuidString)).add(title: "Plan")
+  meeting.notes = "# Plan\nAsk about the contract.\n\nالميزانية ٢٠ ألف."
+  #expect(meeting.gist == ["Ask about the contract.", "الميزانية ٢٠ ألف."])
+  meeting.summary = "Intro.\n\n# Price\n- They want the **yearly** price.\n  - For 50 people.\n- متى نبدأ؟\n- Three\n- Four"
+  #expect(meeting.gist == ["They want the yearly price.", "متى نبدأ؟", "Three"])
+}

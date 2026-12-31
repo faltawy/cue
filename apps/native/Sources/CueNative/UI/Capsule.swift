@@ -20,9 +20,9 @@ struct CapsuleView: View {
       }
     }
     .frame(width: width).fixedSize()
-    .background(Color.panel).background(Backdrop(material: .hudWindow)).clipShape(.rect(cornerRadius: Radius.capsule))
-    .outline(.shine, Radius.capsule)
-    .tint(Color.ink)
+    .background(Color.sidebar.opacity(0.85)).background(Backdrop(material: .hudWindow)).clipShape(.rect(cornerRadius: Radius.xl2))
+    .outline(.sidebarBorder, Radius.xl2)
+    .tint(Color.foreground)
     .motion(.layout, value: app.capsuleOpen).motion(.layout, value: app.freshNudge).motion(.layout, value: app.callEnded).motion(
       .layout, value: meeting?.id)
   }
@@ -36,8 +36,8 @@ struct CapsuleView: View {
     HStack(spacing: 10) {
       if let icon = CallApps.icon(call) { Image(nsImage: icon).resizable().frame(width: 28, height: 28) }
       VStack(alignment: .leading, spacing: 0) {
-        Text("On a call?").font(.strong).foregroundStyle(Color.ink)
-        Text(CallApps.name(call)).font(.label).foregroundStyle(Color.mutedInk).lineLimit(1)
+        Text("On a call?").font(.strong).foregroundStyle(Color.foreground)
+        Text(CallApps.name(call)).font(.label).foregroundStyle(Color.mutedForeground).lineLimit(1)
       }
       Spacer(minLength: 4)
       IconButton("Not now", "xmark") { app.dismissCall() }
@@ -48,7 +48,7 @@ struct CapsuleView: View {
 
   private var ended: some View {
     HStack(spacing: 6) {
-      Text("Call over?").font(.strong).foregroundStyle(Color.ink)
+      Text("Call over?").font(.strong).foregroundStyle(Color.foreground)
       Spacer()
       Button("Keep going") { app.dismissCall() }.buttonStyle(.cue(.ghost))
       Button("Stop") { Task { await app.stop() } }.buttonStyle(.cue(.primary))
@@ -68,11 +68,14 @@ struct CapsuleView: View {
           } else {
             Text(app.recorder.startedAt ?? .now, style: .timer).font(.uiMedium).monospacedDigit().fixedSize()
           }
-          if app.capsuleOpen { Text(meeting.title.isEmpty ? "Recording" : meeting.title).font(.ui).foregroundStyle(Color.mutedInk).lineLimit(1) }
+          if app.capsuleOpen {
+            Text(meeting.title.isEmpty ? "Recording" : meeting.title).font(.ui).foregroundStyle(Color.mutedForeground).lineLimit(1)
+          }
           if width != nil { Spacer(minLength: 0) }
-          Image(systemName: app.capsuleOpen ? "chevron.up" : "chevron.down").font(.system(size: 10, weight: .medium)).foregroundStyle(Color.mutedInk)
+          Image(systemName: app.capsuleOpen ? "chevron.up" : "chevron.down").font(.system(size: 10, weight: .medium)).foregroundStyle(
+            Color.mutedForeground)
         }
-        .foregroundStyle(Color.ink).frame(height: 40).contentShape(.rect)
+        .foregroundStyle(Color.foreground).frame(height: 40).contentShape(.rect)
       }
       .buttonStyle(.bare).help(app.capsuleOpen ? "Make it small" : "Show the transcript and the coach")
       IconButton("Stop recording", "stop.fill") { Task { await app.stop() } }.disabled(app.recorder.state != .live)
@@ -88,12 +91,14 @@ struct CapsuleView: View {
   private func suggestion(_ message: Message, _ move: Move) -> some View {
     VStack(alignment: .leading, spacing: 4) {
       HStack {
-        Text("\(move.verb.rawValue) · \(move.headline)").font(.labelMedium).foregroundStyle(Color.mutedInk).lineLimit(1)
+        Text("\(move.verb.rawValue) · \(move.headline)").font(.labelMedium).foregroundStyle(Color.mutedForeground).lineLimit(1)
         Spacer()
         IconButton("Close", "xmark") { app.freshNudge = nil }
       }
-      Text(move.line).font(.reading).lineSpacing(4).foregroundStyle(Color.ink).textSelection(.enabled).fixedSize(horizontal: false, vertical: true)
-        .direction(of: move.line)
+      Text(move.line).font(.reading).lineSpacing(4).foregroundStyle(Color.foreground).textSelection(.enabled).fixedSize(
+        horizontal: false, vertical: true
+      )
+      .direction(of: move.line)
     }
     .padding(.leading, 14).padding(.trailing, 6).padding(.top, 4).padding(.bottom, 12)
   }
@@ -113,7 +118,7 @@ struct CapsuleView: View {
   }
 }
 
-/// The capsule's window. It takes the size of what it shows, from its top right corner, and is never in a screen share.
+/// The capsule's window. It takes the size of what it shows, from its top right corner, and stays out of screen shares.
 @MainActor
 final class CapsuleWindow {
   private final class Panel: NSPanel {
@@ -123,6 +128,7 @@ final class CapsuleWindow {
     contentRect: NSRect(x: 0, y: 0, width: 320, height: 56), styleMask: [.borderless, .nonactivatingPanel], backing: .buffered, defer: false)
 
   private var shown = false
+  var hides = true { didSet { panel.sharingType = hides ? .none : .readOnly } }
 
   init(app: AppModel) {
     panel.title = "Cue"
@@ -130,7 +136,6 @@ final class CapsuleWindow {
     panel.collectionBehavior = [.canJoinAllSpaces, .fullScreenAuxiliary]
     panel.hidesOnDeactivate = false
     panel.isReleasedWhenClosed = false
-    panel.sharingType = .none
     panel.backgroundColor = .clear
     panel.isOpaque = false
     panel.hasShadow = true

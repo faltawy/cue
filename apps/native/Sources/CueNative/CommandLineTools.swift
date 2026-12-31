@@ -2,6 +2,7 @@ import AVFAudio
 
 /// The same pieces without the window, for checking them against a recording:
 ///   CueNative transcribe <audio file> [seconds]
+///   CueNative rewrite <audio file>, all at once with TinyASR
 ///   CueNative ask <transcript file> <question>, watch <transcript file>, summarize <transcript file>
 ///   CueNative coach <question|review|listen> [tool server address], on a made-up meeting; an address ending in ?yes allows changes
 ///   CueNative import <folder>
@@ -13,6 +14,7 @@ enum CommandLineTools {
       case "transcribe" where arguments.count > 1:
         try await transcribe(
           URL(filePath: arguments[1]), seconds: arguments.count > 2 ? Double(arguments[2]) : nil)
+      case "rewrite" where arguments.count > 1: try await rewrite(URL(filePath: arguments[1]))
       case "ask" where arguments.count > 2: await ask(Prompts.coach, "\(try transcript(arguments[1]))\n\n\(arguments[2])")
       case "watch" where arguments.count > 1: await ask(Prompts.nudge, try transcript(arguments[1]))
       case "summarize" where arguments.count > 1: await ask(Prompts.summary, try transcript(arguments[1]))
@@ -21,7 +23,7 @@ enum CommandLineTools {
       case "import" where arguments.count > 1: try await importMeetings(into: URL(filePath: arguments[1]))
       default:
         print(
-          "usage: CueNative transcribe <audio file> [seconds] | ask <transcript file> <question> | watch <transcript file> | summarize <transcript file> | coach <question> [tool server] | import <folder>"
+          "usage: CueNative transcribe <audio file> [seconds] | rewrite <audio file> | ask <transcript file> <question> | watch <transcript file> | summarize <transcript file> | coach <question> [tool server] | import <folder>"
         )
       }
     } catch {
@@ -35,10 +37,10 @@ enum CommandLineTools {
 
   private static func transcribe(_ url: URL, seconds: Double?) async throws {
     let environment = ProcessInfo.processInfo.environment
-    let (provider, language) = await MainActor.run { (Settings().speech, Settings().language) }
-    try await provider.local?.download(language)
+    let (provider, languages) = await MainActor.run { (Settings().speech, Settings().languages) }
+    for language in languages { try await provider.local?.download(language) }
     let transcriber = provider.transcriber(
-      SpeechSetup(key: environment["CUE_KEY"] ?? Keys.load(provider.rawValue), language: language), separateSpeakers: true,
+      SpeechSetup(key: environment["CUE_KEY"] ?? Keys.load(provider.rawValue), languages: languages), separateSpeakers: true,
       endpoint: environment["CUE_SPEECH_URL"].flatMap(URL.init))
     let file = try AVAudioFile(forReading: url)
     let resampler = Resampler()
@@ -68,6 +70,14 @@ enum CommandLineTools {
     await reader.value
   }
 
+  private static func rewrite(_ url: URL) async throws {
+    let languages = await MainActor.run { Settings().languages }
+    let started = ContinuousClock.now
+    let transcript = try await Rewriter.transcript(of: [.them: url], languages: languages, terms: []) { _ in }
+    transcript.lines.forEach { print("\($0.time) \($0.text)") }
+    print("done after \(started.duration(to: .now))")
+  }
+
   private static func ask(_ system: String, _ text: String) async {
     let assistant = await MainActor.run { Settings().makeAssistant(system) }
     let started = ContinuousClock.now
@@ -78,6 +88,7 @@ enum CommandLineTools {
         first = first ?? started.duration(to: .now)
         print(text, terminator: "")
       case .step(let step): print("[\(step.state.rawValue)] \(step.title)")
+      case .thinking: break
       case .done: print("\n(first words after \(first.map { "\($0)" } ?? "never"), done after \(started.duration(to: .now)))")
       case .failed(let reason): print("failed: \(reason)")
       }
@@ -114,7 +125,10 @@ enum CommandLineTools {
       await coach.ask(question)
     }
     for message in meeting.chat {
-      message.steps?.forEach { print("[\($0.state.rawValue)] \($0.title)") }
+      if let thought = message.thought { print("thought for \(thought.seconds ?? -1) seconds") }
+      message.steps?.forEach {
+        print("[\($0.state.rawValue)] \($0.title), \($0.output?.count ?? 0) characters back, \($0.sources?.count ?? 0) sources")
+      }
       print("\(message.kind.rawValue): \(message.text)\(message.move.map { " \($0)" } ?? "")\(message.wrapUp.map { " \($0)" } ?? "")")
     }
     print("title: \(meeting.title); voices: \(meeting.names); notes: \(meeting.notes.count) characters")

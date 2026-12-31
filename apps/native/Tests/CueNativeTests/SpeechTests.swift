@@ -73,7 +73,7 @@ private func events(_ service: any SpeechService, _ messages: [String]) throws -
     {"type":"commit","words":[{"text":"Fifty"}]},{"type":"eou","p":0.2},{"type":"commit","words":[{"text":"dollars"}]},{"type":"eou","p":0.9}]
     """
   var sentence = SentenceBuilder()
-  let heard = try JSONDecoder().decode([TinyTranscriber.Heard].self, from: Data(said.utf8))
+  let heard = try JSONDecoder().decode([TinyListener.Heard].self, from: Data(said.utf8))
   let events = heard.filter { !$0.tokens.isEmpty }.flatMap { sentence.take($0.tokens) }
   #expect(events.first == .partial("How mush", speaker: nil))
   #expect(

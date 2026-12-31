@@ -54,13 +54,16 @@ actor Codex: Assistant {
       }
       let process = Process()
       process.executableURL = codex
+      let config =
+        Self.off.map { "features.\($0)=false" }
+        + [
+          "web_search=\"\(toolbox?.web == true ? "live" : "disabled")\"", #"approval_policy="never""#, "project_doc_max_bytes=0",
+          #"model_reasoning_effort="\#(effort.rawValue)""#,
+        ] + tools
       process.arguments =
         ["exec", "--ephemeral", "--ignore-user-config", "--ignore-rules", "--skip-git-repo-check", "--sandbox", "read-only", "--json"]
         + (model.isEmpty ? [] : ["--model", model]) + pictures.flatMap { ["--image", $0] }
-        + (Self.off.map { "features.\($0)=false" } + [
-          "web_search=\"\(toolbox?.web == true ? "live" : "disabled")\"", #"approval_policy="never""#, "project_doc_max_bytes=0",
-          #"model_reasoning_effort="\#(effort.rawValue)""#,
-        ] + tools).flatMap { ["-c", $0] } + ["-"]
+        + config.flatMap { ["-c", $0] } + ["-"]
       process.currentDirectoryURL = folder
       // The Codex sign-in pays, never an API key left in the environment.
       process.environment = ProcessInfo.processInfo.environment.filter { !$0.key.hasPrefix("OPENAI_") && !$0.key.hasPrefix("CODEX_") }
@@ -79,6 +82,7 @@ actor Codex: Assistant {
       for await line in stdout.lines {
         guard let event = try? JSONDecoder().decode(Event.self, from: Data(line.utf8)) else { continue }
         if let step = event.step { out.yield(.step(step)) }
+        if event.item?.type == "reasoning", let thought = event.item?.text { out.yield(.thinking(thought + "\n\n")) }
         if event.item?.type == "agent_message", let text = event.item?.text { answer = text }
         if let message = event.error?.message ?? (event.type == "error" ? event.message : nil) { failure = message }
       }
@@ -144,8 +148,10 @@ actor Codex: Assistant {
       guard let item, let id = item.id else { return nil }
       let state: Step.State = type == "item.completed" ? (item.status == "failed" ? .failed : .done) : .running
       return switch item.type {
-      case "mcp_tool_call": Step(id: id, title: Step.title(server: item.server ?? "", tool: item.tool ?? ""), state: state)
-      case "web_search": Step(id: id, title: Step.title(tool: "WebSearch", input: ["query": item.query ?? ""]), state: state)
+      case "mcp_tool_call":
+        Step(id: id, title: Step.title(server: item.server ?? "", tool: item.tool ?? ""), state: state, symbol: Step.symbol(tool: ""))
+      case "web_search":
+        Step(id: id, title: Step.title(tool: "WebSearch", input: ["query": item.query ?? ""]), state: state, symbol: Step.symbol(tool: "WebSearch"))
       default: nil
       }
     }

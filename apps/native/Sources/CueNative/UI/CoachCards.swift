@@ -35,8 +35,8 @@ private struct Card<Content: View>: View {
 
   var body: some View {
     VStack(alignment: .leading, spacing: 8) { content }
-      .frame(maxWidth: .infinity, alignment: .leading).padding(12).background(Color.card, in: .rect(cornerRadius: Radius.card)).outline(
-        accent ? .fieldLine : .line, Radius.card)
+      .frame(maxWidth: .infinity, alignment: .leading).padding(12).background(Color.card, in: .rect(cornerRadius: Radius.xl)).outline(
+        accent ? .input : .border, Radius.xl)
   }
 }
 
@@ -51,16 +51,16 @@ struct MoveCard: View {
   var body: some View {
     Card(accent: accent) {
       VStack(alignment: .leading, spacing: 2) {
-        Text(move.label).font(.captionMedium).foregroundStyle(Color.mutedInk)
-        Text(move.headline).font(.strong).foregroundStyle(Color.ink)
+        Text(move.label).font(.captionMedium).foregroundStyle(Color.mutedForeground)
+        Text(move.headline).font(.strong).foregroundStyle(Color.foreground)
       }
       VStack(alignment: .leading, spacing: 2) {
-        Text(move.verb.rawValue).font(.captionMedium).foregroundStyle(Color.mutedInk)
-        Text(move.line).font(.reading).lineSpacing(4).foregroundStyle(Color.ink).textSelection(.enabled).direction(of: move.line)
+        Text(move.verb.rawValue).font(.captionMedium).foregroundStyle(Color.mutedForeground)
+        Text(move.line).font(.reading).lineSpacing(4).foregroundStyle(Color.foreground).textSelection(.enabled).direction(of: move.line)
       }
-      if let caveat = move.caveat, !caveat.isEmpty { Text(caveat).font(.label).foregroundStyle(Color.mutedInk).direction(of: caveat) }
+      if let caveat = move.caveat, !caveat.isEmpty { Text(caveat).font(.label).foregroundStyle(Color.mutedForeground).direction(of: caveat) }
       if let source = move.source, !source.isEmpty {
-        Label(source, systemImage: "doc.text.magnifyingglass").font(.label).foregroundStyle(Color.mutedInk).lineLimit(2)
+        Label(source, systemImage: "doc.text.magnifyingglass").font(.label).foregroundStyle(Color.mutedForeground).lineLimit(2)
       }
       if let quote = move.quote, !quote.isEmpty { QuoteLine(quote: quote, speaker: move.speaker, at: move.at, open: open) }
       HStack(spacing: 2) {
@@ -80,33 +80,6 @@ struct MoveCard: View {
   }
 }
 
-/// A change the coach wants to make somewhere, waiting for a yes.
-struct ApprovalCard: View {
-  let approval: Approval
-  let coach: Coach
-
-  var body: some View {
-    Card(accent: true) {
-      VStack(alignment: .leading, spacing: 2) {
-        Text("Needs your OK").font(.captionMedium).foregroundStyle(Color.mutedInk)
-        Text(approval.title).font(.strong).foregroundStyle(Color.ink)
-      }
-      if !approval.detail.isEmpty {
-        ScrollView {
-          Text(approval.detail).font(.label).foregroundStyle(Color.mutedInk).textSelection(.enabled).direction(of: approval.detail)
-            .frame(maxWidth: .infinity, alignment: .leading)
-        }
-        .frame(maxHeight: 180).fixedSize(horizontal: false, vertical: true)
-      }
-      HStack(spacing: 8) {
-        Button("Allow once") { coach.answer(approval, yes: true) }.buttonStyle(.cue(.primary))
-        Button("Don't") { coach.answer(approval, yes: false) }.buttonStyle(.cue(.secondary))
-      }
-      .padding(.top, 2)
-    }
-  }
-}
-
 private struct QuoteLine: View {
   let quote: String
   let speaker: String?
@@ -118,8 +91,8 @@ private struct QuoteLine: View {
       if let at { open?(at) }
     } label: {
       VStack(alignment: .leading, spacing: 1) {
-        Text([speaker, at].compactMap(\.self).joined(separator: " · ")).font(.caption_).foregroundStyle(Color.faintInk).monospacedDigit()
-        Text("“\(quote)”").font(.label).foregroundStyle(Color.mutedInk).lineLimit(3).direction(of: quote)
+        Text([speaker, at].compactMap(\.self).joined(separator: " · ")).font(.caption_).foregroundStyle(Color.mutedForeground).monospacedDigit()
+        Text("“\(quote)”").font(.label).foregroundStyle(Color.mutedForeground).lineLimit(3).direction(of: quote)
       }
       .contentShape(.rect)
     }
@@ -134,19 +107,21 @@ struct TalkBars: View {
     VStack(alignment: .leading, spacing: 6) {
       ForEach(talk.shares, id: \.name) { share in
         HStack(spacing: 8) {
-          Text(share.name).font(.label).foregroundStyle(Color.mutedInk).lineLimit(1).frame(width: 84, alignment: .leading)
+          Text(share.name).font(.label).foregroundStyle(Color.mutedForeground).lineLimit(1).frame(width: 84, alignment: .leading)
           GeometryReader { area in
-            Capsule().fill(Color.pressed).overlay(alignment: .leading) {
-              Capsule().fill(share.name == "You" ? Color.ink : .faintInk).frame(width: area.size.width * share.seconds / max(talk.total, 1))
+            Capsule().fill(Color.input).overlay(alignment: .leading) {
+              Capsule().fill(share.name == "You" ? Color.foreground : .mutedForeground).frame(
+                width: area.size.width * share.seconds / max(talk.total, 1))
             }
           }
           .frame(height: 4)
-          Text("\(talk.percent(share))%").font(.caption_).monospacedDigit().foregroundStyle(Color.mutedInk).frame(width: 34, alignment: .trailing)
+          Text("\(talk.percent(share))%").font(.caption_).monospacedDigit().foregroundStyle(Color.mutedForeground).frame(
+            width: 34, alignment: .trailing)
         }
       }
       Text("Your longest stretch \(Line.time(talk.longest)) · \(talk.questions) \(talk.questions == 1 ? "question" : "questions") asked").font(
         .caption_
-      ).foregroundStyle(Color.faintInk).monospacedDigit()
+      ).foregroundStyle(Color.mutedForeground).monospacedDigit()
     }
   }
 }
@@ -162,7 +137,7 @@ struct WrapUpCard: View {
     VStack(alignment: .leading, spacing: 14) {
       Card {
         heading("Promises")
-        if wrapUp.commitments.isEmpty { Text("None were made.").font(.ui).foregroundStyle(Color.mutedInk) }
+        if wrapUp.commitments.isEmpty { Text("None were made.").font(.ui).foregroundStyle(Color.mutedForeground) }
         ForEach(Array(wrapUp.commitments.enumerated()), id: \.offset) { _, promise in item(promise.text) }
         if !wrapUp.commitments.isEmpty {
           Button(added ? "Added" : "Add to notes") {
@@ -179,7 +154,7 @@ struct WrapUpCard: View {
       if !wrapUp.followUp.isEmpty {
         Card {
           heading("Follow-up")
-          Text(wrapUp.followUp).font(.reading).lineSpacing(4).foregroundStyle(Color.ink).textSelection(.enabled).direction(of: wrapUp.followUp)
+          Text(wrapUp.followUp).font(.reading).lineSpacing(4).foregroundStyle(Color.foreground).textSelection(.enabled).direction(of: wrapUp.followUp)
           CopyButton(label: "Copy follow-up", text: wrapUp.followUp, kind: .secondary)
         }
       }
@@ -202,35 +177,12 @@ struct WrapUpCard: View {
     }
   }
 
-  private func heading(_ text: String) -> some View { Text(text).font(.labelMedium).foregroundStyle(Color.mutedInk) }
+  private func heading(_ text: String) -> some View { Text(text).font(.labelMedium).foregroundStyle(Color.mutedForeground) }
   private func item(_ text: String) -> some View {
     HStack(alignment: .firstTextBaseline, spacing: 8) {
-      Text("•").foregroundStyle(Color.mutedInk)
-      Text(text).foregroundStyle(Color.ink).textSelection(.enabled)
+      Text("•").foregroundStyle(Color.mutedForeground)
+      Text(text).foregroundStyle(Color.foreground).textSelection(.enabled)
     }
     .font(.reading).direction(of: text)
-  }
-}
-
-struct StepList: View {
-  let steps: [Step]
-
-  var body: some View {
-    VStack(alignment: .leading, spacing: 4) {
-      ForEach(steps) { step in
-        HStack(spacing: 6) {
-          Group {
-            switch step.state {
-            case .running: ProgressView().controlSize(.mini)
-            case .done: Image(systemName: "checkmark")
-            case .failed: Image(systemName: "xmark")
-            }
-          }
-          .font(.system(size: 9, weight: .semibold)).frame(width: 12)
-          Text(step.title).lineLimit(1).truncationMode(.middle)
-        }
-        .font(.label).foregroundStyle(step.state == .failed ? Color.faintInk : .mutedInk).help(step.title)
-      }
-    }
   }
 }

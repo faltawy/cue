@@ -1,17 +1,5 @@
 import SwiftUI
 
-/// Corners. A shape inside another is rounder by less, so the two curves stay parallel.
-enum Radius {
-  static let control = 9.0
-  static let segment = 7.0
-  static let field = 11.0
-  static let menu = 12.0
-  static let card = 14.0
-  static let composer = 20.0
-  static let capsule = 20.0
-  static let panel = 18.0
-}
-
 /// What is behind the window, blurred. macOS makes it solid when Reduce Transparency is on.
 struct Backdrop: NSViewRepresentable {
   let material: NSVisualEffectView.Material
@@ -28,17 +16,35 @@ extension View {
   /// A side panel: a sheet of glass beside the page. Only the panels and the small window are glass; the page and its
   /// controls stay solid.
   func panel() -> some View {
-    background(Color.panel).background(Backdrop(material: .sidebar)).clipShape(.rect(cornerRadius: Radius.panel))
+    background(Color.sidebar.opacity(0.85)).background(Backdrop(material: .sidebar)).clipShape(.rect(cornerRadius: Radius.xl2))
       .overlay {
-        RoundedRectangle(cornerRadius: Radius.panel)
-          .strokeBorder(LinearGradient(colors: [.shine, .shine.opacity(0.3)], startPoint: .top, endPoint: .bottom))
+        RoundedRectangle(cornerRadius: Radius.xl2)
+          .strokeBorder(Color.sidebarBorder)
       }
-      .background { RoundedRectangle(cornerRadius: Radius.panel).fill(Color.page).shadow(color: .black.opacity(0.12), radius: 8, y: 2) }
+      .background { RoundedRectangle(cornerRadius: Radius.xl2).fill(Color.background).shadow(color: .black.opacity(0.12), radius: 8, y: 2) }
       .padding(Column.gap)
   }
 
   /// Level with the window's buttons, and with the header of the page beside it.
   func panelHeader() -> some View { frame(height: 36).padding(.horizontal, 8).padding(.bottom, 8) }
+
+  /// Themes keep the chosen row close to the panel's colour, too close to see on glass, so it gets a little ink as well.
+  func sidebarRow(selected: Bool, hovering: Bool) -> some View {
+    background {
+      RoundedRectangle(cornerRadius: Radius.md).fill(Color.sidebarAccent.opacity(selected ? 1 : hovering ? 0.5 : 0))
+        .overlay { RoundedRectangle(cornerRadius: Radius.md).fill(Color.sidebarAccentForeground.opacity(selected ? 0.05 : 0)) }
+    }
+    .contentShape(.rect)
+  }
+
+  /// Around what is being typed in.
+  func focusRing(_ focused: Bool, _ radius: Double) -> some View {
+    overlay {
+      RoundedRectangle(cornerRadius: radius + 3).strokeBorder(Color.ring.opacity(focused ? 0.35 : 0), lineWidth: 3).padding(-3).allowsHitTesting(
+        false)
+    }
+    .motion(.hover, value: focused)
+  }
 
   func outline(_ color: Color, _ radius: Double) -> some View { overlay { RoundedRectangle(cornerRadius: radius).strokeBorder(color) } }
 }

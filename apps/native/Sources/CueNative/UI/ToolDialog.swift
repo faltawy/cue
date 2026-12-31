@@ -50,10 +50,10 @@ struct ToolDialog: View {
   var body: some View {
     VStack(alignment: .leading, spacing: 18) {
       VStack(alignment: .leading, spacing: 4) {
-        Text(purpose.server.map { "Edit \($0.name)" } ?? "Add a tool").font(.title_).foregroundStyle(Color.ink)
+        Text(purpose.server.map { "Edit \($0.name)" } ?? "Add a tool").font(.title_).foregroundStyle(Color.foreground)
         if purpose.server == nil {
           Text("Look for “MCP” in the tool's own settings or help pages. The address often ends in /mcp.")
-            .font(.label).foregroundStyle(Color.mutedInk).fixedSize(horizontal: false, vertical: true)
+            .font(.label).foregroundStyle(Color.mutedForeground).fixedSize(horizontal: false, vertical: true)
         }
       }
       labelled("Address") { SettingField(prompt: "https://example.com/mcp", text: $url) }
@@ -68,7 +68,7 @@ struct ToolDialog: View {
         .buttonStyle(.cue(.primary)).keyboardShortcut(.defaultAction).disabled(busy || incomplete)
       }
     }
-    .padding(22).frame(width: 440).background(Color.raised).presentationBackground(Color.raised)
+    .padding(22).frame(width: 440).background(Color.popover).presentationBackground(Color.popover)
   }
 
   @ViewBuilder private func details(_ kind: Kind) -> some View {
@@ -96,7 +96,7 @@ struct ToolDialog: View {
 
   private func labelled(_ title: String, @ViewBuilder field: () -> some View) -> some View {
     VStack(alignment: .leading, spacing: 6) {
-      Text(title).font(.labelMedium).foregroundStyle(Color.mutedInk)
+      Text(title).font(.labelMedium).foregroundStyle(Color.mutedForeground)
       field()
     }
   }

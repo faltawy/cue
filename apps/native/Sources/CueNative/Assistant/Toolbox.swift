@@ -110,6 +110,37 @@ struct Toolbox: Sendable {
 }
 
 extension Step {
+  /// A call as it starts.
+  init(id: String, tool: String, input: [String: Any], parent: String? = nil) {
+    let page = tool == "WebFetch" ? (input["url"] as? String).flatMap(URL.init) : nil
+    self.init(
+      id: id, title: Self.title(tool: tool, input: input), symbol: Self.symbol(tool: tool), input: input.isEmpty ? nil : Self.readable(input),
+      sources: page.map { [Source(title: $0.lastPathComponent.isEmpty ? $0.host() ?? "" : $0.lastPathComponent, url: $0)] }, parent: parent)
+  }
+
+  mutating func finish(_ result: String, failed: Bool) {
+    state = failed ? .failed : .done
+    output = result.isEmpty ? nil : result.count > 2_000 ? result.prefix(2_000) + "…" : result
+    // A web search answers with `Links: [{"title": …, "url": …}]` in one line.
+    if let links = result.split(separator: "\n").first(where: { $0.hasPrefix("Links: [") }) {
+      sources = try? JSONDecoder().decode([Source].self, from: Data(links.dropFirst(7).utf8))
+    }
+  }
+
+  static func readable(_ input: [String: Any]) -> String {
+    input.sorted { $0.key < $1.key }.map { "\($0.key.replacing("_", with: " ").capitalizedFirst): \($0.value)" }.joined(separator: "\n")
+  }
+
+  static func symbol(tool: String) -> String {
+    switch tool {
+    case "Read": "doc.text"
+    case "Grep", "Glob": "folder"
+    case "WebSearch", "WebFetch": "globe"
+    case "Agent": "person.crop.circle.badge.questionmark"
+    default: tool.hasSuffix("__search_meetings") ? "magnifyingglass" : "wrench.adjustable"
+    }
+  }
+
   /// What a tool call looks like to the user.
   static func title(tool: String, input: [String: Any]) -> String {
     func short(_ key: String) -> String { (input[key] as? String).map { $0.count > 60 ? $0.prefix(60) + "…" : $0 } ?? "" }

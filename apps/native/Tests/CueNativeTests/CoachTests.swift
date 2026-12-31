@@ -317,3 +317,32 @@ private actor Endless: Assistant {
   #expect(app.settings.memory == "Prefers short answers")
   await #expect(throws: CueError.self) { try await app.use(tool: "forget", in: meeting.id, ["fact": "Prefers"]) }
 }
+
+@Test @MainActor func aQuestionCanBeAskedAgainWithoutWhatCameAfterIt() async throws {
+  let meeting = meeting([(.them, "How much?")])
+  let script = Script([
+    [.text("Fifty."), .done], [.thinking("Is it "), .thinking("soon?"), .text("Soon."), .done], [.text("In May."), .done],
+  ])
+  let coach = Coach(for: meeting, setup: CoachSetup(make: { _, _, _ in script }, toolbox: { nil }))
+  await coach.ask("One")
+  await coach.ask("Two")
+  let thought = try #require(meeting.chat.last?.thought)
+  #expect(thought.text == "Is it soon?" && thought.seconds != nil)
+  await coach.again()
+  #expect(meeting.chat.map(\.text) == ["One", "Fifty.", "Two", "In May."])
+  coach.rewind(to: meeting.chat[2])
+  #expect(meeting.chat.map(\.text) == ["One", "Fifty."])
+}
+
+@Test func aWebSearchLeavesItsSources() throws {
+  var step = Step(id: "1", tool: "WebSearch", input: ["query": "yearly discounts"])
+  #expect(step.input == "Query: yearly discounts" && step.state == .running)
+  step.finish("Web search results\n\nLinks: [{\"title\":\"Discounts\",\"url\":\"https://example.com/a\"}]\n\nMost give ten percent.", failed: false)
+  let page = try #require(URL(string: "https://example.com/a"))
+  #expect(step.state == .done && step.sources == [Source(title: "Discounts", url: page)])
+}
+
+@Test func stepsSavedBeforeTheyHadDetailsStillOpen() throws {
+  let step = try JSONDecoder().decode(Step.self, from: Data(#"{"id":"1","title":"Read plan.md","state":"done"}"#.utf8))
+  #expect(step.title == "Read plan.md" && step.state == .done && step.output == nil)
+}

@@ -172,20 +172,23 @@ actor Claude: Assistant {
     case "stream_event":
       let event = message["event"] as? [String: Any]
       // A helper's words are for Claude, not for the user.
-      if message["parent_tool_use_id"] as? String == nil, let text = (event?["delta"] as? [String: Any])?["text"] as? String {
-        answer?.yield(.text(text))
-      }
+      guard message["parent_tool_use_id"] as? String == nil else { return }
+      if (event?["content_block"] as? [String: Any])?["type"] as? String == "thinking" { answer?.yield(.thinking("")) }
+      let delta = event?["delta"] as? [String: Any]
+      if let thought = delta?["thinking"] as? String { answer?.yield(.thinking(thought)) }
+      if let text = delta?["text"] as? String { answer?.yield(.text(text)) }
     case "assistant":
       for block in content where block["type"] as? String == "tool_use" {
         guard let id = block["id"] as? String, let name = block["name"] as? String else { continue }
-        let step = Step(id: id, title: Step.title(tool: name, input: block["input"] as? [String: Any] ?? [:]))
+        let step = Step(id: id, tool: name, input: block["input"] as? [String: Any] ?? [:], parent: message["parent_tool_use_id"] as? String)
         steps[id] = step
         answer?.yield(.step(step))
       }
     case "user":
       for block in content where block["type"] as? String == "tool_result" {
         guard let id = block["tool_use_id"] as? String, var step = steps.removeValue(forKey: id) else { continue }
-        step.state = block["is_error"] as? Bool == true ? .failed : .done
+        let parts = (block["content"] as? [[String: Any]])?.compactMap { $0["text"] as? String }
+        step.finish(block["content"] as? String ?? parts?.joined(separator: "\n") ?? "", failed: block["is_error"] as? Bool == true)
         answer?.yield(.step(step))
       }
     case "control_request": Task { await permit(message) }
@@ -229,7 +232,7 @@ actor Claude: Assistant {
     let input = request["input"] as? [String: Any] ?? [:]
     var refusal = await refusal(of: tool, input)
     if refusal != nil, let toolbox, let approve = toolbox.approve, let (server, name) = Self.split(tool), toolbox.mayAsk(server: server, tool: name) {
-      let approved = await approve(Step.title(server: server, tool: name), Self.readable(input))
+      let approved = await approve(Step.title(server: server, tool: name), Step.readable(input))
       refusal = approved ? nil : "The user said no."
     }
     let decision: [String: Any] =
@@ -250,10 +253,6 @@ actor Claude: Assistant {
   private static func split(_ tool: String) -> (server: String, tool: String)? {
     let parts = tool.components(separatedBy: "__")
     return parts.count >= 3 && parts[0] == "mcp" ? (parts[1], parts[2...].joined(separator: "__")) : nil
-  }
-
-  private static func readable(_ input: [String: Any]) -> String {
-    input.sorted { $0.key < $1.key }.map { "\($0.key.replacing("_", with: " ").capitalizedFirst): \($0.value)" }.joined(separator: "\n")
   }
 
   private func exited(_ process: Process) {

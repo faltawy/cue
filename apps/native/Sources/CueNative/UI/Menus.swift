@@ -84,7 +84,7 @@ struct Choice<Value: Hashable>: View {
     ) {
       HStack(spacing: 6) {
         Text(options.first { $0.value == selection }?.name ?? "Choose…")
-        Image(systemName: "chevron.up.chevron.down").font(.system(size: 9, weight: .medium)).foregroundStyle(Color.mutedInk)
+        Image(systemName: "chevron.up.chevron.down").font(.system(size: 9, weight: .medium)).foregroundStyle(Color.mutedForeground)
       }
     }
   }
@@ -110,6 +110,7 @@ final class MenuWindow: NSObject, NSWindowDelegate {
   weak var anchor: NSView?
   private var panel: Panel?
   private var state: MenuState?
+  var isOpen: Bool { panel != nil }
 
   func toggle(_ items: [MenuItem]) {
     if panel != nil { close() } else { open(items, takesKeys: true) }
@@ -159,8 +160,7 @@ final class MenuWindow: NSObject, NSWindowDelegate {
     guard let parent = anchor?.window, let origin = origin(for: size) else { return }
     let panel = Panel(
       contentRect: NSRect(origin: origin, size: size), styleMask: [.borderless, .nonactivatingPanel], backing: .buffered, defer: false)
-    (panel.isOpaque, panel.backgroundColor, panel.hasShadow, panel.isReleasedWhenClosed) = (false, .clear, true, false)
-    (panel.level, panel.sharingType, panel.appearance) = (parent.level, parent.sharingType, parent.effectiveAppearance)
+    panel.float(over: parent)
     panel.contentView = view
     panel.delegate = self
     if takesKeys {
@@ -242,14 +242,14 @@ private struct MenuList: View {
       .onChange(of: state.reached, initial: true) { _, row in if let row { scroll.scrollTo(row) } }
     }
     .frame(height: min(state.items.map(\.height).reduce(10, +), 440))
-    .background(Color.raised, in: .rect(cornerRadius: Radius.menu)).outline(.line, Radius.menu)
+    .background(Color.popover, in: .rect(cornerRadius: Radius.lg)).outline(.border, Radius.lg)
   }
 
   @ViewBuilder private func row(_ item: MenuItem, at index: Int) -> some View {
     switch item.kind {
-    case .divider: Rectangle().fill(Color.line).frame(height: 1).padding(.horizontal, 8).frame(maxHeight: .infinity)
+    case .divider: Rectangle().fill(Color.border).frame(height: 1).padding(.horizontal, 8).frame(maxHeight: .infinity)
     case .heading:
-      Text(item.title).font(.caption_).foregroundStyle(Color.mutedInk).lineLimit(1).padding(.horizontal, 8)
+      Text(item.title).font(.caption_).foregroundStyle(Color.mutedForeground).lineLimit(1).padding(.horizontal, 8)
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .bottomLeading).padding(.bottom, 3)
     case .action:
       Button {
@@ -259,11 +259,11 @@ private struct MenuList: View {
           if let symbol = item.symbol { Image(systemName: symbol).font(.system(size: 12)).foregroundStyle(ink(item).opacity(0.7)).frame(width: 16) }
           Text(item.title).font(.ui).foregroundStyle(ink(item)).lineLimit(1).truncationMode(.middle)
           Spacer(minLength: 12)
-          if let detail = item.detail ?? item.shortcut?.glyphs { Text(detail).font(.caption_).foregroundStyle(Color.faintInk).lineLimit(1) }
-          if item.checked { Image(systemName: "checkmark").font(.system(size: 10, weight: .semibold)).foregroundStyle(Color.ink) }
+          if let detail = item.detail ?? item.shortcut?.glyphs { Text(detail).font(.caption_).foregroundStyle(Color.mutedForeground).lineLimit(1) }
+          if item.checked { Image(systemName: "checkmark").font(.system(size: 10, weight: .semibold)).foregroundStyle(Color.foreground) }
         }
         .padding(.horizontal, 8).frame(maxHeight: .infinity)
-        .background(state.highlighted == index ? Color.muted : .clear, in: .rect(cornerRadius: Radius.menu - 5)).contentShape(.rect)
+        .background(state.highlighted == index ? Color.accent : .clear, in: .rect(cornerRadius: Radius.sm)).contentShape(.rect)
       }
       .buttonStyle(.bare).disabled(item.disabled).opacity(item.disabled ? 0.4 : 1)
       .onHover { inside in
@@ -273,7 +273,7 @@ private struct MenuList: View {
     }
   }
 
-  private func ink(_ item: MenuItem) -> Color { item.destructive ? .destructive : .ink }
+  private func ink(_ item: MenuItem) -> Color { item.destructive ? .destructive : .foreground }
 }
 
 extension KeyboardShortcut {

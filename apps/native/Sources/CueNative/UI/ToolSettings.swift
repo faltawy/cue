@@ -18,11 +18,11 @@ struct ToolSettings: View {
     Text(
       "The coach can look things up while you talk, so you don't have to. It only reads. Before it changes anything, it shows you what and waits for your yes, unless you say it needn't."
     )
-    .font(.reading).lineSpacing(4).foregroundStyle(Color.mutedInk)
+    .font(.reading).lineSpacing(4).foregroundStyle(Color.mutedForeground)
     if !settings.assistant.isAgent {
       ToolGroup {
         HStack(spacing: 12) {
-          Text("\(settings.assistant.name) can't use tools. Claude and Codex can.").font(.ui).foregroundStyle(Color.ink)
+          Text("\(settings.assistant.name) can't use tools. Claude and Codex can.").font(.ui).foregroundStyle(Color.foreground)
           Spacer()
           Button("Change the agent") { app.settingsPage = .coach }.buttonStyle(.cue(.secondary))
         }
@@ -76,7 +76,7 @@ struct ToolSettings: View {
   @ViewBuilder private var more: some View {
     if !isClaude {
       if settings.assistant == .codex {
-        Text("The tools on your Claude account work when the coach runs on Claude.").font(.label).foregroundStyle(Color.mutedInk)
+        Text("The tools on your Claude account work when the coach runs on Claude.").font(.label).foregroundStyle(Color.mutedForeground)
       }
     } else if let problem {
       ToolGroup(title: "From your Claude account") {
@@ -91,7 +91,7 @@ struct ToolSettings: View {
       ToolGroup(title: "From your Claude account") {
         HStack(spacing: 10) {
           ProgressView().controlSize(.small)
-          Text("Looking at what you have there…").font(.ui).foregroundStyle(Color.mutedInk)
+          Text("Looking at what you have there…").font(.ui).foregroundStyle(Color.mutedForeground)
         }
         .padding(14)
       }
@@ -106,7 +106,7 @@ struct ToolSettings: View {
         }
       }
     } else if settings.connectors.isEmpty {
-      Text("Tools you connect on claude.ai show up here.").font(.label).foregroundStyle(Color.mutedInk)
+      Text("Tools you connect on claude.ai show up here.").font(.label).foregroundStyle(Color.mutedForeground)
     }
   }
 
@@ -139,9 +139,9 @@ private struct ToolGroup<Content: View>: View {
 
   var body: some View {
     VStack(alignment: .leading, spacing: 8) {
-      if let title { Text(title).font(.uiMedium).foregroundStyle(Color.ink) }
+      if let title { Text(title).font(.uiMedium).foregroundStyle(Color.foreground) }
       VStack(alignment: .leading, spacing: 0) { content }
-        .frame(maxWidth: .infinity, alignment: .leading).background(Color.card, in: .rect(cornerRadius: Radius.card)).outline(.line, Radius.card)
+        .frame(maxWidth: .infinity, alignment: .leading).background(Color.card, in: .rect(cornerRadius: Radius.xl)).outline(.border, Radius.xl)
     }
   }
 }
@@ -152,7 +152,7 @@ private struct Divided<Content: View>: View {
   @ViewBuilder let content: Content
 
   var body: some View {
-    if !first { Rectangle().fill(Color.line).frame(height: 1).padding(.leading, 54) }
+    if !first { Rectangle().fill(Color.border).frame(height: 1).padding(.leading, 54) }
     content
   }
 }
@@ -166,11 +166,11 @@ private struct ToolRow<Control: View>: View {
 
   var body: some View {
     HStack(spacing: 12) {
-      Image(systemName: symbol).font(.system(size: 13)).foregroundStyle(Color.ink).frame(width: 28, height: 28)
-        .background(Color.muted, in: .rect(cornerRadius: Radius.control))
+      Image(systemName: symbol).font(.system(size: 13)).foregroundStyle(Color.foreground).frame(width: 28, height: 28)
+        .background(Color.muted, in: .rect(cornerRadius: Radius.md))
       VStack(alignment: .leading, spacing: 1) {
-        Text(name).font(.uiMedium).foregroundStyle(Color.ink)
-        Text(about).font(.label).foregroundStyle(problem ? Color.destructive : .mutedInk).fixedSize(horizontal: false, vertical: true)
+        Text(name).font(.uiMedium).foregroundStyle(Color.foreground)
+        Text(about).font(.label).foregroundStyle(problem ? Color.destructive : .mutedForeground).fixedSize(horizontal: false, vertical: true)
       }
       Spacer(minLength: 8)
       control

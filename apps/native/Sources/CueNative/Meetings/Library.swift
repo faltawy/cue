@@ -4,6 +4,11 @@ import Observation
 @MainActor @Observable
 final class Library {
   private(set) var meetings: [Meeting] = []
+  /// Everyone in them, the latest first.
+  var people: [String] {
+    var seen = Set<String>()
+    return Array(meetings.flatMap(\.people).filter { seen.insert($0).inserted }.prefix(40))
+  }
   var selected: Meeting?
   let root: URL
 

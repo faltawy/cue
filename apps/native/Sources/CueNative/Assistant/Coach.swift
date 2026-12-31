@@ -120,6 +120,23 @@ final class Coach {
 
   func retry(_ question: String) async { await ask(question, with: attachments) }
 
+  /// A question to be changed and asked again.
+  var draft: String?
+
+  /// Forgets a question and everything after it.
+  func rewind(to question: Message) {
+    guard !answering, let index = meeting.chat.firstIndex(where: { $0.id == question.id }) else { return }
+    reset()
+    meeting.chat.removeSubrange(index...)
+  }
+
+  /// Another answer to the last question.
+  func again() async {
+    guard let question = meeting.chat.last(where: { $0.kind == .question }) else { return }
+    rewind(to: question)
+    await retry(question.text)
+  }
+
   private func send(_ question: String, shown: Message, images: [Data] = [], talk: Talk? = nil) async {
     answering = true
     let earlier = meeting.chat
@@ -131,11 +148,24 @@ final class Coach {
 
     var answer = Message(kind: .answer, text: "", talk: talk)
     var newParagraph = false
+    var (thinking, thought): (Date?, TimeInterval) = (nil, 0)
     func show() {
       if let index = meeting.chat.lastIndex(where: { $0.id == answer.id }) { meeting.chat[index] = answer } else { meeting.chat.append(answer) }
     }
+    func stopThinking() {
+      guard let start = thinking else { return }
+      thought += Date.now.timeIntervalSince(start)
+      thinking = nil
+      answer.thought?.seconds = thought
+      show()
+    }
     for await event in await chat.ask("\(context)\n\n\(question)", images: images) {
+      if case .thinking = event {} else { stopThinking() }
       switch event {
+      case .thinking(let piece):
+        thinking = thinking ?? .now
+        answer.thought = Thought(text: (answer.thought?.text ?? "") + piece)
+        show()
       case .text(let piece):
         answer.text += newParagraph && !answer.text.isEmpty ? "\n\n\(piece)" : piece
         newParagraph = false
@@ -153,8 +183,13 @@ final class Coach {
         toldNotes = nil
       }
     }
+    stopThinking()
     if let steps = answer.steps, steps.contains(where: { $0.state == .running }) {
-      answer.steps = steps.map { $0.state == .running ? Step(id: $0.id, title: $0.title, state: .failed) : $0 }
+      answer.steps = steps.map { step in
+        var step = step
+        if step.state == .running { step.state = .failed }
+        return step
+      }
       show()
     }
     answering = false

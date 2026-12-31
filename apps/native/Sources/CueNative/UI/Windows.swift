@@ -12,7 +12,7 @@ struct MainView: View {
       meetings.opacity(app.settingsPage == nil ? 1 : 0).disabled(app.settingsPage != nil)
       if let page = app.settingsPage { SettingsView(app: app, page: page) }
     }
-    .background(Color.page).ignoresSafeArea().tint(Color.ink)
+    .background(Color.background).ignoresSafeArea().tint(Color.foreground)
   }
 
   private var meetings: some View {

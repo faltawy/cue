@@ -5,8 +5,8 @@ struct SettingHeading: View {
   let detail: String
   var body: some View {
     VStack(alignment: .leading, spacing: 2) {
-      Text(title).font(.uiMedium).foregroundStyle(Color.ink)
-      Text(detail).font(.label).foregroundStyle(Color.mutedInk).fixedSize(horizontal: false, vertical: true)
+      Text(title).font(.uiMedium).foregroundStyle(Color.foreground)
+      Text(detail).font(.label).foregroundStyle(Color.mutedForeground).fixedSize(horizontal: false, vertical: true)
     }
   }
 }
@@ -49,7 +49,7 @@ struct SettingField: View {
   var secret = false
   var lines = 1...1
   @FocusState private var focused: Bool
-  private var hint: Text { Text(prompt).foregroundStyle(Color.faintInk) }
+  private var hint: Text { Text(prompt).foregroundStyle(Color.mutedForeground) }
 
   var body: some View {
     Group {

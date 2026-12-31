@@ -1,11 +1,22 @@
 import AVFAudio
 import Speech
 
-/// Speech recognition on this Mac, which listens for one language at a time.
+/// Speech recognition on this Mac.
 protocol LocalSpeech {
+  /// Whether it can tell by itself which of a few languages is spoken.
+  static var takesSeveral: Bool { get }
   static func languages() async -> [Locale]
   static func isReady(_ language: Locale) async -> Bool
   static func download(_ language: Locale) async throws
+}
+
+extension LocalSpeech {
+  /// The chosen languages that are on this Mac.
+  static func ready(_ languages: [Locale]) async -> [Locale] {
+    var ready: [Locale] = []
+    for language in takesSeveral ? languages : Array(languages.prefix(1)) where await isReady(language) { ready.append(language) }
+    return ready
+  }
 }
 
 enum LocalLanguage {
@@ -14,6 +25,8 @@ enum LocalLanguage {
 
 /// macOS's own speech recognition: no key, no cost, and the call never leaves this Mac.
 enum MacSpeech: LocalSpeech {
+  static let takesSeveral = false
+
   static func languages() async -> [Locale] {
     let known = await SpeechTranscriber.supportedLocales + DictationTranscriber.supportedLocales
     // "mul" is a mix of languages, which can't be picked.

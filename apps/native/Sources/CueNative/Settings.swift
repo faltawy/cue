@@ -8,8 +8,12 @@ final class Settings {
 
   init(store: UserDefaults = .standard) {
     self.store = store
+    appearance = store.string(forKey: "appearance").flatMap(Appearance.init) ?? .system
+    theme = store.string(forKey: "theme") ?? Theme.cue.id
+    ownTheme = store.string(forKey: "ownTheme") ?? ""
     speech = store.string(forKey: "speech").flatMap(SpeechProvider.init) ?? .soniox
-    language = Locale(identifier: store.string(forKey: "language") ?? Locale.current.identifier)
+    languages = (store.stringArray(forKey: "languages") ?? Locale.preferredLanguages).map { Locale(identifier: $0) }
+    hidden = store.object(forKey: "hidden") as? Bool ?? true
     assistant = store.string(forKey: "assistant").flatMap(AssistantProvider.init) ?? .claude
     models = store.dictionary(forKey: "models") as? [String: String] ?? [:]
     customURL = store.string(forKey: "customURL") ?? AssistantProvider.custom.baseURL
@@ -29,9 +33,16 @@ final class Settings {
     updates = store.object(forKey: "updates") as? Bool ?? true
   }
 
+  enum Appearance: String, CaseIterable { case system, light, dark }
+
+  var appearance: Appearance { didSet { store.set(appearance.rawValue, forKey: "appearance") } }
+  /// The name of one that comes with Cue, or "own".
+  var theme: String { didSet { store.set(theme, forKey: "theme") } }
+  /// The CSS of a shadcn/ui theme.
+  var ownTheme: String { didSet { store.set(ownTheme, forKey: "ownTheme") } }
   var speech: SpeechProvider { didSet { store.set(speech.rawValue, forKey: "speech") } }
   /// What people speak, for transcription on this Mac.
-  var language: Locale { didSet { store.set(language.identifier, forKey: "language") } }
+  var languages: [Locale] { didSet { store.set(languages.map(\.identifier), forKey: "languages") } }
   var assistant: AssistantProvider { didSet { store.set(assistant.rawValue, forKey: "assistant") } }
   /// The chosen model of each assistant.
   var models: [String: String] { didSet { store.set(models, forKey: "models") } }
@@ -48,6 +59,8 @@ final class Settings {
   var nudges: Bool { didSet { store.set(nudges, forKey: "nudges") } }
   /// Offers to record when a call app starts using the microphone.
   var offersCalls: Bool { didSet { store.set(offersCalls, forKey: "offersCalls") } }
+  /// Keeps Cue out of screenshots and shared screens during a call.
+  var hidden: Bool { didSet { store.set(hidden, forKey: "hidden") } }
   /// Added to every prompt.
   var instructions: String { didSet { store.set(instructions, forKey: "instructions") } }
   /// Names and terms that transcription should expect, separated by commas.
@@ -66,10 +79,16 @@ final class Settings {
   func forget(_ fact: String) { memory = memory.components(separatedBy: "\n").filter { $0 != fact }.joined(separator: "\n") }
 
   var terms: [String] {
-    words.split(whereSeparator: { ",،\n".contains($0) }).map { $0.trimmingCharacters(in: .whitespaces) }.filter { !$0.isEmpty }
+    get { TagField.new(in: words, besides: []) }
+    set { words = newValue.joined(separator: ", ") }
   }
 
-  var speechSetup: SpeechSetup { SpeechSetup(key: Keys.load(speech.rawValue), terms: terms, language: language) }
+  /// What is drawn now. A theme of your own that can't be read leaves Cue's.
+  var look: Theme {
+    theme == Theme.own ? Theme(id: Theme.own, css: ownTheme) ?? .cue : Theme.builtIn.first { $0.id == theme } ?? .cue
+  }
+
+  var speechSetup: SpeechSetup { SpeechSetup(key: Keys.load(speech.rawValue), terms: terms, languages: languages) }
 
   var model: String {
     get { models[assistant.rawValue] ?? (assistant == .claude ? "sonnet" : "") }
@@ -181,13 +200,14 @@ final class Settings {
   private func save(_ value: some Encodable, _ key: String) { store.set(try? JSONEncoder().encode(value), forKey: key) }
 }
 
-/// Keys and tokens, in the Keychain under each provider's or tool's name.
+/// Keys and tokens, in the Keychain under each provider's or tool's name. The demo never touches the real ones.
 enum Keys {
   private static func query(_ account: String) -> [CFString: Any] {
     [kSecClass: kSecClassGenericPassword, kSecAttrService: "com.faltawy.cue-native", kSecAttrAccount: account]
   }
 
   static func load(_ account: String) -> String {
+    if Demo.isOn { return "" }
     var item: CFTypeRef?
     let status = SecItemCopyMatching(query(account).merging([kSecReturnData: true]) { $1 } as CFDictionary, &item)
     guard status == errSecSuccess, let data = item as? Data else { return "" }
@@ -195,6 +215,7 @@ enum Keys {
   }
 
   static func save(_ key: String, for account: String) throws {
+    if Demo.isOn { return }
     let key = key.trimmingCharacters(in: .whitespacesAndNewlines)
     guard key != load(account) else { return }
     SecItemDelete(query(account) as CFDictionary)

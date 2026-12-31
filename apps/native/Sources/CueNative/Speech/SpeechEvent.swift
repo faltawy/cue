@@ -4,6 +4,8 @@ enum SpeechEvent: Equatable, Sendable {
   /// The sentence is done.
   case final(String, speaker: Int?)
   case failed(String)
+
+  var isFinal: Bool { if case .final = self { true } else { false } }
 }
 
 struct SpeechToken {

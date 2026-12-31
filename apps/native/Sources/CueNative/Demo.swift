@@ -1,11 +1,19 @@
 import SwiftUI
 
-/// `CueNative demo [summary|notes|transcript|review|settings [transcription|coach|tools]|capsule [open]|offer|approval] [--light|--dark] [--snapshot <png>]`: made-up meetings, for working on the UI.
+/// `CueNative demo [summary|notes|transcript|review|settings [appearance|transcription|coach|tools]|capsule [open]|offer|approval] [--light|--dark] [--theme <name>] [--snapshot <png>]`: made-up meetings, for working on the UI.
 @MainActor
 enum Demo {
+  nonisolated static let isOn = CommandLine.arguments.contains("demo")
+
   static var tab: MeetingView.Tab? {
     let words = CommandLine.arguments
     return words.contains("notes") ? .notes : words.contains("transcript") ? .transcript : words.contains("summary") ? .summary : nil
+  }
+
+  /// `--theme rose`
+  static var theme: Theme? {
+    let words = CommandLine.arguments
+    return words.firstIndex(of: "--theme").flatMap { at in Theme.builtIn.first { words.count > at + 1 && $0.id == words[at + 1] } }
   }
 
   static func library() -> Library {
@@ -53,7 +61,7 @@ enum Demo {
             ```move
             {"tag": "open_question", "headline": "Answer the discount question", "verb": "Say", "line": "نعم، خليني أأكد لك الخصم مع السعر اليوم.", "caveat": "No discount was agreed yet.", "speaker": "Khaled", "at": "1:28", "quote": "وهل فيه خصم لو دفعنا السنة كاملة مقدماً؟"}
             ```
-            """, steps: [Step(id: "1", title: "Searched meetings", state: .done)], talk: Talk(meeting.transcript.lines, name: meeting.name)),
+            """, thought: Thought(seconds: 4), steps: steps, talk: Talk(meeting.transcript.lines, name: meeting.name)),
         Message(
           kind: .nudge, text: "",
           move: Move(
@@ -82,6 +90,21 @@ enum Demo {
     }
     return library
   }
+
+  private static let steps = [
+    Step(
+      id: "1", title: "Searched your meetings for yearly price", state: .done, symbol: "magnifyingglass", input: "Query: yearly price",
+      output: "Weekly planning, 28 Dec\nDesign review, 30 Dec"),
+    Step(
+      id: "2", title: "Searched the web for annual discount contract norms", state: .done, symbol: "globe",
+      input: "Query: annual discount contract norms",
+      output: "Most vendors give 10 to 20 percent for a year up front.",
+      sources: [
+        Source(title: "How annual discounts work", url: URL(string: "https://example.com/annual-discounts")!),
+        Source(title: "Pricing a yearly plan", url: URL(string: "https://example.org/yearly-plan")!),
+      ]),
+    Step(id: "3", title: "Read price-list.pdf", state: .failed, symbol: "doc.text", output: "The file is damaged."),
+  ]
 
   /// Opens the settings, or shows the small window in place of the main one.
   static func show(_ app: AppModel, in window: NSWindow) {

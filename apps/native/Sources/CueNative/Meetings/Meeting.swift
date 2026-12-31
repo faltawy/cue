@@ -67,6 +67,7 @@ struct Message: Identifiable, Codable, Equatable {
   var images: Int?
   /// The names of the skills, meetings and files that came with a question.
   var attached: [String]?
+  var thought: Thought?
   var steps: [Step]?
   var move: Move?
   var useful: Bool?
@@ -74,6 +75,13 @@ struct Message: Identifiable, Codable, Equatable {
   var wrapUp: WrapUp?
   /// The question to send again after an error.
   var retry: String?
+}
+
+/// The coach thinking before it answers.
+struct Thought: Codable, Equatable {
+  var text = ""
+  /// Nil while it goes on.
+  var seconds: TimeInterval?
 }
 
 /// Which folder the coach reads in a meeting.
@@ -109,7 +117,7 @@ final class Meeting: Identifiable {
   /// Names the user gave to voices.
   var names: [String: String] { didSet { changed() } }
   var audio: [String] { didSet { changed() } }
-  var transcript: Transcript { didSet { if transcript.lines.count != oldValue.lines.count { changed() } } }
+  var transcript: Transcript { didSet { if transcript.lines != oldValue.lines { changed() } } }
   var notes: String { didSet { changed() } }
   var summary: String { didSet { changed() } }
   var chat: [Message] { didSet { changed() } }
@@ -123,6 +131,8 @@ final class Meeting: Identifiable {
   var quiet = false
 
   var summarizing = false
+  /// How much of the recording has been heard again.
+  var rewriting: Double?
   var problem: String?
   private var saving: Task<Void, Never>?
 
@@ -151,6 +161,11 @@ final class Meeting: Identifiable {
     self.init(details, notes: text("notes.md"), summary: text("summary.md"), chat: chat ?? [], folder: folder)
   }
 
+  /// Who was invited, and who was named.
+  var people: [String] {
+    var seen = Set<String>()
+    return ((event?.people ?? []) + names.values.sorted()).filter { !$0.isEmpty && seen.insert($0).inserted }
+  }
   var isEmpty: Bool { transcript.all.isEmpty && audio.isEmpty }
 
   func name(of line: Line) -> String {

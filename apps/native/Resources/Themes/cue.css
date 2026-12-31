@@ -1,0 +1,66 @@
+/* Ink on warm paper, and the same two turned around in the dark. The voices tell people in a transcript apart; any
+   theme may bring its own. */
+:root {
+  --radius: 0.65rem;
+  --background: #fefdfa;
+  --foreground: #04080b;
+  --card: #ffffff;
+  --card-foreground: #04080b;
+  --popover: #ffffff;
+  --popover-foreground: #04080b;
+  --primary: #0c1217;
+  --primary-foreground: #fefdfa;
+  --secondary: rgb(4 8 11 / 6%);
+  --secondary-foreground: #04080b;
+  --muted: rgb(4 8 11 / 6%);
+  --muted-foreground: #4d5556;
+  --accent: rgb(4 8 11 / 7%);
+  --accent-foreground: #04080b;
+  --destructive: oklch(0.55 0.21 27);
+  --border: rgb(4 8 11 / 12%);
+  --input: rgb(4 8 11 / 20%);
+  --ring: #6a7172;
+  --sidebar: #f8f6f1;
+  --sidebar-foreground: #04080b;
+  --sidebar-accent: rgb(4 8 11 / 5%);
+  --sidebar-accent-foreground: #04080b;
+  --sidebar-border: rgb(4 8 11 / 9%);
+  --voice-1: oklch(0.5 0.09 250);
+  --voice-2: oklch(0.5 0.08 165);
+  --voice-3: oklch(0.52 0.09 70);
+  --voice-4: oklch(0.5 0.09 300);
+  --voice-5: oklch(0.51 0.1 30);
+  --voice-6: oklch(0.5 0.08 125);
+}
+
+.dark {
+  --background: #0c1217;
+  --foreground: #f4f3f0;
+  --card: #182128;
+  --card-foreground: #f4f3f0;
+  --popover: #232d35;
+  --popover-foreground: #f4f3f0;
+  --primary: #fefdfa;
+  --primary-foreground: #0c1217;
+  --secondary: rgb(244 243 240 / 7%);
+  --secondary-foreground: #f4f3f0;
+  --muted: rgb(244 243 240 / 7%);
+  --muted-foreground: #a4abac;
+  --accent: rgb(244 243 240 / 9%);
+  --accent-foreground: #f4f3f0;
+  --destructive: oklch(0.68 0.19 27);
+  --border: rgb(244 243 240 / 12%);
+  --input: rgb(244 243 240 / 20%);
+  --ring: #848c8e;
+  --sidebar: #10171d;
+  --sidebar-foreground: #f4f3f0;
+  --sidebar-accent: rgb(244 243 240 / 6%);
+  --sidebar-accent-foreground: #f4f3f0;
+  --sidebar-border: rgb(244 243 240 / 10%);
+  --voice-1: oklch(0.75 0.08 250);
+  --voice-2: oklch(0.75 0.08 165);
+  --voice-3: oklch(0.77 0.08 70);
+  --voice-4: oklch(0.75 0.08 300);
+  --voice-5: oklch(0.75 0.09 30);
+  --voice-6: oklch(0.75 0.07 125);
+}

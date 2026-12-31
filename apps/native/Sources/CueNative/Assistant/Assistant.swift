@@ -11,10 +11,25 @@ struct Step: Codable, Equatable, Identifiable, Sendable {
   let id: String
   let title: String
   var state = State.running
+  var symbol: String?
+  /// What was asked of the tool, and the beginning of what came back.
+  var input: String?
+  var output: String?
+  /// Pages it found on the web.
+  var sources: [Source]?
+  /// The helper's step it belongs to.
+  var parent: String?
+}
+
+struct Source: Codable, Equatable, Sendable {
+  let title: String
+  let url: URL
 }
 
 enum AssistantEvent: Sendable {
   case text(String)
+  /// Empty for the ones that only say that they think.
+  case thinking(String)
   /// Sent again with the same id when it ends.
   case step(Step)
   case done
@@ -43,7 +58,7 @@ extension Assistant {
     var reply = ""
     for await event in ask(text, images: []) {
       switch event {
-      case .step: break
+      case .step, .thinking: break
       case .text(let piece): reply += piece
       case .done: return reply
       case .failed(let reason): throw CueError(reason)

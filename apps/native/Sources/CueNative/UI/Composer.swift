@@ -44,6 +44,10 @@ struct Composer: View {
     }
     .onChange(of: query?.words) { highlighted = 0 }
     .onChange(of: typing, initial: true) { watchPasting() }
+    .onChange(of: coach.draft) {
+      guard let text = coach.draft else { return }
+      (draft, typing, coach.draft) = (text, true, nil)
+    }
     .onDisappear {
       if let pasting { NSEvent.removeMonitor(pasting) }
       pasting = nil
@@ -61,15 +65,15 @@ struct Composer: View {
       }
       TextField(
         text: $draft,
-        prompt: Text(app.dictation.listening ? "Listening…" : "Ask anything, or / for skills").foregroundStyle(Color.faintInk),
+        prompt: Text(app.dictation.listening ? "Listening…" : "Ask anything, or / for skills").foregroundStyle(Color.mutedForeground),
         axis: .vertical
       ) {
         EmptyView()
       }
-      .lineLimit(1...8).textFieldStyle(.plain).font(.ui).lineSpacing(3).foregroundStyle(Color.ink).focused($typing)
+      .lineLimit(1...8).textFieldStyle(.plain).font(.ui).lineSpacing(3).foregroundStyle(Color.foreground).focused($typing)
       .padding(.horizontal, 8).padding(.top, 6).onSubmit(submit).onKeyPress(phases: [.down, .repeat], action: press)
       if !app.dictation.words.isEmpty {
-        Text(app.dictation.words).font(.ui).foregroundStyle(Color.mutedInk).padding(.horizontal, 8).direction(of: app.dictation.words)
+        Text(app.dictation.words).font(.ui).foregroundStyle(Color.mutedForeground).padding(.horizontal, 8).direction(of: app.dictation.words)
       }
       HStack(spacing: 2) {
         MenuButton("Add to your question", "plus", items: additions)
@@ -84,7 +88,7 @@ struct Composer: View {
         }
       }
     }
-    .padding(6).background(Color.card, in: .rect(cornerRadius: Radius.composer)).outline(typing ? .fieldLine : .line, Radius.composer)
+    .padding(6).background(Color.card, in: .rect(cornerRadius: Radius.xl2)).outline(typing ? .input : .border, Radius.xl2)
     .contentShape(.rect).pointerStyle(.horizontalText).onTapGesture { typing = true }
   }
 
@@ -123,13 +127,14 @@ struct Composer: View {
       }
       typing = true
     }
-    .foregroundStyle(listening ? Color.live : .mutedInk)
+    .foregroundStyle(listening ? Color.destructive : .mutedForeground)
   }
 
   private func round(_ symbol: String, _ label: String, action: @escaping () -> Void) -> some View {
     Button(action: action) {
-      Image(systemName: symbol).font(.system(size: 12, weight: .semibold)).foregroundStyle(Color.onPrimary).frame(width: 28, height: 28).background(
-        Color.primaryFill, in: .circle)
+      Image(systemName: symbol).font(.system(size: 12, weight: .semibold)).foregroundStyle(Color.primaryForeground).frame(width: 28, height: 28)
+        .background(
+          Color.primary, in: .circle)
     }
     .buttonStyle(.bare).help(label).accessibilityLabel(label)
   }
@@ -316,7 +321,7 @@ private struct SuggestionList: View {
 
   var body: some View {
     VStack(alignment: .leading, spacing: 0) {
-      Text(title).font(.caption_).foregroundStyle(Color.mutedInk).padding(.horizontal, 12).padding(.top, 8).padding(.bottom, 2)
+      Text(title).font(.caption_).foregroundStyle(Color.mutedForeground).padding(.horizontal, 12).padding(.top, 8).padding(.bottom, 2)
       ScrollViewReader { scroll in
         ScrollView {
           LazyVStack(alignment: .leading, spacing: 0) { ForEach(Array(suggestions.enumerated()), id: \.element.id) { row($1, at: $0) } }
@@ -328,7 +333,7 @@ private struct SuggestionList: View {
       }
       .frame(height: min(Double(suggestions.count) * 42 + 10, 262))
     }
-    .background(Color.raised, in: .rect(cornerRadius: Radius.card)).outline(.line, Radius.card)
+    .background(Color.popover, in: .rect(cornerRadius: Radius.xl)).outline(.border, Radius.xl)
   }
 
   private func row(_ item: Suggestion, at index: Int) -> some View {
@@ -336,16 +341,16 @@ private struct SuggestionList: View {
       pick(item)
     } label: {
       HStack(spacing: 10) {
-        Image(systemName: item.symbol).font(.system(size: 12)).foregroundStyle(Color.mutedInk).frame(width: 16)
+        Image(systemName: item.symbol).font(.system(size: 12)).foregroundStyle(Color.mutedForeground).frame(width: 16)
         VStack(alignment: .leading, spacing: 1) {
-          Text(item.title).font(.uiMedium).foregroundStyle(Color.ink)
-          if !item.about.isEmpty { Text(item.about).font(.caption_).foregroundStyle(Color.mutedInk) }
+          Text(item.title).font(.uiMedium).foregroundStyle(Color.foreground)
+          if !item.about.isEmpty { Text(item.about).font(.caption_).foregroundStyle(Color.mutedForeground) }
         }
         .lineLimit(1)
         Spacer(minLength: 0)
       }
       .padding(.horizontal, 8).frame(height: 42)
-      .background(index == highlighted ? Color.muted : .clear, in: .rect(cornerRadius: Radius.control)).contentShape(.rect)
+      .background(index == highlighted ? Color.accent : .clear, in: .rect(cornerRadius: Radius.md)).contentShape(.rect)
     }
     .buttonStyle(.bare).onHover { if $0 { highlighted = index } }.help(item.about)
   }
@@ -361,14 +366,16 @@ private struct AttachmentChip: View {
       if case .image(let data) = item.content, let picture = NSImage(data: data) {
         Image(nsImage: picture).resizable().scaledToFill().frame(width: 18, height: 18).clipShape(.rect(cornerRadius: 4))
       } else {
-        Image(systemName: item.symbol).font(.system(size: 11)).foregroundStyle(Color.mutedInk)
+        Image(systemName: item.symbol).font(.system(size: 11)).foregroundStyle(Color.mutedForeground)
       }
-      Text(item.name).font(.label).foregroundStyle(Color.ink).lineLimit(1).truncationMode(.middle).frame(maxWidth: 170, alignment: .leading)
+      Text(item.name).font(.label).foregroundStyle(Color.foreground).lineLimit(1).truncationMode(.middle).frame(maxWidth: 170, alignment: .leading)
         .fixedSize()
-      Button(action: remove) { Image(systemName: "xmark").font(.system(size: 8, weight: .bold)).foregroundStyle(hovering ? Color.ink : .mutedInk) }
-        .buttonStyle(.bare).accessibilityLabel("Remove \(item.name)")
+      Button(action: remove) {
+        Image(systemName: "xmark").font(.system(size: 8, weight: .bold)).foregroundStyle(hovering ? Color.foreground : .mutedForeground)
+      }
+      .buttonStyle(.bare).accessibilityLabel("Remove \(item.name)")
     }
-    .padding(.horizontal, 8).frame(height: 26).background(Color.muted, in: .rect(cornerRadius: Radius.control)).onHover { hovering = $0 }
+    .padding(.horizontal, 8).frame(height: 26).background(Color.muted, in: .rect(cornerRadius: Radius.md)).onHover { hovering = $0 }
   }
 }
 
@@ -477,32 +484,5 @@ private struct ModelMenu: View {
       }
     }
     return items + [.divider, MenuItem(title: "More in settings", symbol: "gearshape") { app.openSettings(.coach) }]
-  }
-}
-
-/// Puts things side by side, and on a new line when there is no room left.
-private struct Flow: Layout {
-  let spacing: CGFloat
-
-  func sizeThatFits(proposal: ProposedViewSize, subviews: Subviews, cache _: inout ()) -> CGSize {
-    let places = places(subviews, in: proposal.width ?? .infinity)
-    return CGSize(width: places.map(\.maxX).max() ?? 0, height: places.map(\.maxY).max() ?? 0)
-  }
-
-  func placeSubviews(in bounds: CGRect, proposal _: ProposedViewSize, subviews: Subviews, cache _: inout ()) {
-    for (view, place) in zip(subviews, places(subviews, in: bounds.width)) {
-      view.place(at: CGPoint(x: bounds.minX + place.minX, y: bounds.minY + place.minY), proposal: ProposedViewSize(place.size))
-    }
-  }
-
-  private func places(_ subviews: Subviews, in width: CGFloat) -> [CGRect] {
-    var next = CGPoint.zero
-    var lowest: CGFloat = 0
-    return subviews.map { view in
-      let size = view.sizeThatFits(.unspecified)
-      if next.x > 0, next.x + size.width > width { next = CGPoint(x: 0, y: lowest + spacing) }
-      defer { (next.x, lowest) = (next.x + size.width + spacing, max(lowest, next.y + size.height)) }
-      return CGRect(origin: next, size: size)
-    }
   }
 }

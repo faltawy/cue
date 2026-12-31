@@ -9,4 +9,4 @@ git -C "$source" init -q
 git -C "$source" fetch -q --depth 1 https://github.com/dkaraush/tinyasr "$version"
 git -C "$source" checkout -q FETCH_HEAD
 MACOSX_DEPLOYMENT_TARGET=26.0 cargo build --release --features c-api --manifest-path "$source/Cargo.toml" --target-dir "$source/target"
-cp "$source/target/release/libtinyasr.a" "$source/include/tinyasr.h" Vendor/TinyASR/
+cp "$source/target/release/libtinyasr.a" "$source/include/tinyasr.h" "$source/include/tinylid.h" Vendor/TinyASR/

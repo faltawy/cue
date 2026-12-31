@@ -38,7 +38,7 @@ struct ColumnEdge: View {
   var body: some View {
     Color.clear.frame(width: 0)
       .overlay {
-        Capsule().fill(Color.faintInk).frame(width: 3, height: 36).opacity(start != nil || hovering ? 1 : 0).motion(.hover, value: hovering)
+        Capsule().fill(Color.mutedForeground).frame(width: 3, height: 36).opacity(start != nil || hovering ? 1 : 0).motion(.hover, value: hovering)
           .frame(width: 12).frame(maxHeight: .infinity).contentShape(.rect).pointerStyle(.columnResize).onHover { hovering = $0 }
           .gesture(drag).onTapGesture(count: 2) { width = column.standard }.offset(x: (trailing ? 0.5 : -0.5) * Column.gap)
       }
