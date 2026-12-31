@@ -8,7 +8,8 @@ struct Composer: View {
   /// What the last answer suggests asking next.
   let next: String?
   var startsTyping = false
-  @State private var draft = ""
+  /// One line without a box, with everything else under it.
+  var slim = false
   @State private var attachments: [Attachment] = []
   @State private var skills: [Skill] = []
   @State private var highlighted = 0
@@ -20,18 +21,40 @@ struct Composer: View {
 
   private var coach: Coach { app.coach(for: meeting) }
   private var settings: Settings { app.settings }
+  private var draft: String {
+    get { coach.draft }
+    nonmutating set { coach.draft = newValue }
+  }
 
   var body: some View {
-    let found = suggestions
-    VStack(alignment: .leading, spacing: 8) {
-      if let query, !found.isEmpty {
-        SuggestionList(title: query.sign == "/" ? "Skills and commands" : "Past meetings", suggestions: found, highlighted: $highlighted, pick: pick)
+    Group {
+      if slim {
+        VStack(alignment: .leading, spacing: 4) {
+          line
+          Group {
+            chosen
+            suggested
+            if query == nil {
+              HStack(spacing: 2) {
+                chips
+                choices(namesFolder: false)
+              }
+            }
+            if let problem { Notice(text: problem) }
+          }
+          .padding(.horizontal, 12)
+        }
+        .padding(.bottom, 12)
+      } else {
+        VStack(alignment: .leading, spacing: 8) {
+          suggested
+          if query == nil { chips }
+          if let problem { Notice(text: problem) }
+          box
+        }
+        .padding(12).hairline(.top)
       }
-      if query == nil { chips }
-      if let problem { Notice(text: problem) }
-      box
     }
-    .padding(12).hairline(.top)
     .dropDestination(for: URL.self) { urls, _ in
       attach(urls)
       return true
@@ -45,9 +68,9 @@ struct Composer: View {
     }
     .onChange(of: query?.words) { highlighted = 0 }
     .onChange(of: typing, initial: true) { watchPasting() }
-    .onChange(of: coach.draft) {
-      guard let text = coach.draft else { return }
-      (draft, typing, coach.draft) = (text, true, nil)
+    .onChange(of: coach.retyped) {
+      guard let text = coach.retyped else { return }
+      (draft, typing, coach.retyped) = (text, true, nil)
     }
     .onAppear { if startsTyping { typing = true } }
     .onDisappear {
@@ -61,22 +84,8 @@ struct Composer: View {
 
   private var box: some View {
     VStack(alignment: .leading, spacing: 6) {
-      if !attachments.isEmpty {
-        Flow(spacing: 6) { ForEach(attachments) { item in AttachmentChip(item: item) { attachments.removeAll { $0.id == item.id } } } }
-          .padding(.horizontal, 6).padding(.top, 4)
-      }
-      TextField(
-        text: $draft,
-        prompt: Text(app.dictation.listening ? "Listening…" : "Ask anything, or / for skills").foregroundStyle(Color.mutedForeground),
-        axis: .vertical
-      ) {
-        EmptyView()
-      }
-      .lineLimit(1...8).textFieldStyle(.plain).font(.ui).lineSpacing(3).foregroundStyle(Color.foreground).focused($typing)
-      .padding(.horizontal, 8).padding(.top, 6).onSubmit(submit).onKeyPress(phases: [.down, .repeat], action: press)
-      if !app.dictation.words.isEmpty {
-        Text(app.dictation.words).font(.ui).foregroundStyle(Color.mutedForeground).padding(.horizontal, 8).direction(of: app.dictation.words)
-      }
+      chosen
+      field.font(.ui).padding(.horizontal, 8).padding(.top, 6)
       ViewThatFits(in: .horizontal) {
         controls(namesFolder: true)
         controls(namesFolder: false)
@@ -86,20 +95,69 @@ struct Composer: View {
     .contentShape(.rect).pointerStyle(.horizontalText).onTapGesture { typing = true }
   }
 
+  /// Leaves room at both ends for what is around it.
+  private var line: some View {
+    HStack(spacing: 6) {
+      field.font(.asking)
+      MenuButton("Add to your question", "plus", items: additions)
+      if !live { microphone }
+      send
+    }
+    .padding(.leading, 40).padding(.trailing, 68).padding(.vertical, 10).frame(minHeight: 48)
+  }
+
+  private var field: some View {
+    TextField(
+      text: Bindable(coach).draft,
+      prompt: Text(app.dictation.listening ? "Listening…" : "Ask anything, or / for skills").foregroundStyle(Color.mutedForeground),
+      axis: .vertical
+    ) {
+      EmptyView()
+    }
+    .lineLimit(1...8).textFieldStyle(.plain).lineSpacing(3).foregroundStyle(Color.foreground).focused($typing).onSubmit(submit)
+    .onKeyPress(phases: [.down, .repeat], action: press)
+  }
+
+  /// What comes with the question, and what is being dictated.
+  @ViewBuilder private var chosen: some View {
+    if !attachments.isEmpty {
+      Flow(spacing: 6) { ForEach(attachments) { item in AttachmentChip(item: item) { attachments.removeAll { $0.id == item.id } } } }
+        .padding(.horizontal, 6).padding(.top, 4)
+    }
+    if !app.dictation.words.isEmpty {
+      Text(app.dictation.words).font(.ui).foregroundStyle(Color.mutedForeground).padding(.horizontal, 8).direction(of: app.dictation.words)
+    }
+  }
+
+  @ViewBuilder private var suggested: some View {
+    let found = suggestions
+    if let query, !found.isEmpty {
+      SuggestionList(title: query.sign == "/" ? "Skills and commands" : "Past meetings", suggestions: found, highlighted: $highlighted, pick: pick)
+    }
+  }
+
+  @ViewBuilder private var send: some View {
+    if coach.answering, blank {
+      round("stop.fill", "Stop (Esc)") { coach.interrupt() }.keyboardShortcut(.cancelAction)
+    } else {
+      round("arrow.up", "Send (⏎)", action: submit).disabled(blank).opacity(blank ? 0.35 : 1)
+    }
+  }
+
   /// In a narrow panel the folder is only its icon.
   private func controls(namesFolder: Bool) -> some View {
     HStack(spacing: 2) {
       MenuButton("Add to your question", "plus", items: additions)
-      if settings.assistant == .claude { FolderMenu(app: app, meeting: meeting, named: namesFolder) }
-      ModelMenu(app: app)
+      choices(namesFolder: namesFolder)
       Spacer(minLength: 4)
       if !live { microphone }
-      if coach.answering, blank {
-        round("stop.fill", "Stop (Esc)") { coach.interrupt() }.keyboardShortcut(.cancelAction)
-      } else {
-        round("arrow.up", "Send (⏎)", action: submit).disabled(blank).opacity(blank ? 0.35 : 1)
-      }
+      send
     }
+  }
+
+  @ViewBuilder private func choices(namesFolder: Bool) -> some View {
+    if settings.assistant == .claude { FolderMenu(app: app, meeting: meeting, named: namesFolder) }
+    ModelMenu(app: app)
   }
 
   private var chips: some View {

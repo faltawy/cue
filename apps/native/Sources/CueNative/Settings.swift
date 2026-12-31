@@ -2,6 +2,22 @@ import AppKit
 import Observation
 import Security
 
+/// How the coach is there during a call.
+enum CoachMode: String, CaseIterable { case window, seamless }
+
+enum SubtitleStyle: String, CaseIterable { case band, shadow, off }
+
+enum SubtitleSize: String, CaseIterable {
+  case small, medium, large
+  var points: CGFloat {
+    switch self {
+    case .small: 18
+    case .medium: 22
+    case .large: 28
+    }
+  }
+}
+
 @MainActor @Observable
 final class Settings {
   @ObservationIgnored private let store: UserDefaults
@@ -26,6 +42,11 @@ final class Settings {
     effort = store.string(forKey: "effort").flatMap(Effort.init)
     nudges = store.object(forKey: "nudges") as? Bool ?? true
     offersCalls = store.object(forKey: "offersCalls") as? Bool ?? true
+    coachMode = store.string(forKey: "coachMode").flatMap(CoachMode.init) ?? .window
+    barStays = store.object(forKey: "barStays") as? Bool ?? true
+    subtitles = store.string(forKey: "subtitles").flatMap(SubtitleStyle.init) ?? .band
+    subtitleSize = store.string(forKey: "subtitleSize").flatMap(SubtitleSize.init) ?? .medium
+    subtitlesMe = store.bool(forKey: "subtitlesMe")
     instructions = store.string(forKey: "instructions") ?? ""
     words = store.string(forKey: "words") ?? ""
     memory = store.string(forKey: "memory") ?? ""
@@ -62,6 +83,13 @@ final class Settings {
   var effort: Effort? { didSet { store.set(effort?.rawValue, forKey: "effort") } }
   /// Coach speaks up by itself during a call.
   var nudges: Bool { didSet { store.set(nudges, forKey: "nudges") } }
+  var coachMode: CoachMode { didSet { store.set(coachMode.rawValue, forKey: "coachMode") } }
+  /// The seamless look's bar is there all through the call, and not only when it is called or has something to say.
+  var barStays: Bool { didSet { store.set(barStays, forKey: "barStays") } }
+  var subtitles: SubtitleStyle { didSet { store.set(subtitles.rawValue, forKey: "subtitles") } }
+  var subtitleSize: SubtitleSize { didSet { store.set(subtitleSize.rawValue, forKey: "subtitleSize") } }
+  /// What the user says is in the subtitles as well.
+  var subtitlesMe: Bool { didSet { store.set(subtitlesMe, forKey: "subtitlesMe") } }
   /// Offers to record when a call app starts using the microphone.
   var offersCalls: Bool { didSet { store.set(offersCalls, forKey: "offersCalls") } }
   /// Keeps Cue out of screenshots and shared screens during a call.

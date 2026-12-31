@@ -8,6 +8,7 @@ struct CoachSettings: View {
   @State private var problem: String?
 
   var body: some View {
+    calls
     SettingRow(title: "Agent", detail: settings.assistant.detail, beside: true) {
       Choice(label: "Agent", options: AssistantProvider.allCases.map { ($0, $0.name) }, selection: $settings.assistant)
     }
@@ -47,6 +48,36 @@ struct CoachSettings: View {
       title: "Speak up during calls",
       detail: "The coach suggests a line when it matters, and looks up what you were asked. At most once a minute and four times in ten minutes.",
       isOn: $settings.nudges)
+  }
+
+  @ViewBuilder private var calls: some View {
+    SettingRow(
+      title: "During calls",
+      detail: settings.coachMode == .window
+        ? "A small window with the transcript and the coach. It goes anywhere on the screen."
+        : "A bar at the top of the screen to ask in, and what is said as subtitles at the bottom.", beside: true
+    ) {
+      Segmented(options: [(.window, "Small window"), (.seamless, "Seamless")], selection: $settings.coachMode)
+    }
+    if settings.coachMode == .seamless {
+      SettingRow(
+        title: "The bar",
+        detail: settings.barStays ? "Small at the top all through the call." : "Comes with ⇧⌘K, and when the coach has something to say.",
+        beside: true
+      ) {
+        Segmented(options: [(true, "Always there"), (false, "When called")], selection: $settings.barStays)
+      }
+      SettingRow(title: "Subtitles", detail: "The last two rows of what is being said. Clicks go through them.", beside: true) {
+        Segmented(options: [(.band, "On a band"), (.shadow, "Shadow"), (.off, "Off")], selection: $settings.subtitles)
+      }
+      if settings.subtitles != .off {
+        SettingRow(title: "Subtitle size", detail: "As large as it is here.", beside: true) {
+          Segmented(options: SubtitleSize.allCases.map { ($0, $0.rawValue.capitalized) }, selection: $settings.subtitleSize)
+        }
+        SubtitleSample(settings: settings)
+        SettingSwitch(title: "Subtitles for your own words", detail: "Off, they show only what others say.", isOn: $settings.subtitlesMe)
+      }
+    }
   }
 
   private var account: some View {

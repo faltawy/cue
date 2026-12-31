@@ -24,19 +24,11 @@ struct CoachView: View {
               : "Ask anything about this meeting.")
       } else {
         ChatScroller {
-          VStack(alignment: .leading, spacing: 14) {
-            ForEach(meeting.chat) { message in
-              MessageView(message: message, coach: coach, meeting: meeting) { app.show($0, in: meeting) }
-            }
-            ForEach(coach.approvals) { approval in Confirmation(approval: approval) { coach.answer(approval, yes: $0) } }
-            if coach.answering, meeting.chat.last?.kind == .question { waiting("Thinking…") }
-            if coach.reviewing { waiting("Reviewing the meeting…") }
-          }
-          .padding(16)
+          ChatView(app: app, meeting: meeting, messages: meeting.chat).padding(16)
         }
         .id(meeting.id)
       }
-      Composer(app: app, meeting: meeting, live: live, next: lastAnswer?.next, startsTyping: inCapsule)
+      Composer(app: app, meeting: meeting, live: live, next: meeting.lastAnswer?.next, startsTyping: inCapsule)
     }
   }
 
@@ -52,8 +44,6 @@ struct CoachView: View {
     .onAppear { typingGoal = editingGoal }.onChange(of: typingGoal) { if !typingGoal { editingGoal = false } }
   }
 
-  private func waiting(_ text: String) -> some View { Text(text).font(.ui).foregroundStyle(Color.mutedForeground).shimmer() }
-
   private var header: some View {
     HStack(spacing: 6) {
       Text("Coach").font(.strong).foregroundStyle(Color.foreground)
@@ -61,18 +51,47 @@ struct CoachView: View {
       Spacer()
       if meeting.quiet, live { Button("Quiet") { meeting.quiet = false }.buttonStyle(.cue(.ghost)).help("Let the coach speak up again") }
       if !inCapsule { IconButton("Open in a small window", "pip.enter") { app.float() } }
-      MenuButton("Coach options", "ellipsis", items: options)
+      MenuButton("Coach options", "ellipsis", items: app.coachOptions(for: meeting, live: live) { (editingGoal, typingGoal) = (true, true) })
     }
     .padding(.leading, 8).frame(height: inCapsule ? 40 : 36).padding(.horizontal, 8).padding(.bottom, inCapsule ? 0 : 8).hairline(.bottom)
   }
+}
 
-  private var options: [MenuItem] {
+/// Messages, and what is going on after them.
+struct ChatView: View {
+  let app: AppModel
+  let meeting: Meeting
+  let messages: [Message]
+
+  var body: some View {
+    let coach = app.coach(for: meeting)
+    VStack(alignment: .leading, spacing: 14) {
+      ForEach(messages) { message in
+        MessageView(message: message, coach: coach, meeting: meeting) { app.show($0, in: meeting) }
+      }
+      ForEach(coach.approvals) { approval in Confirmation(approval: approval) { coach.answer(approval, yes: $0) } }
+      if coach.answering, meeting.chat.last?.kind == .question { waiting("Thinking…") }
+      if coach.reviewing { waiting("Reviewing the meeting…") }
+    }
+  }
+
+  private func waiting(_ text: String) -> some View { Text(text).font(.ui).foregroundStyle(Color.mutedForeground).shimmer() }
+}
+
+extension Meeting {
+  var lastAnswer: Answer? { chat.last { $0.kind == .answer }.map { Answer($0.text) } }
+}
+
+extension AppModel {
+  /// The coach's menu. Without a place to type the goal, it isn't offered.
+  func coachOptions(for meeting: Meeting, live: Bool, setGoal: (() -> Void)? = nil) -> [MenuItem] {
+    let (coach, answer) = (coach(for: meeting), meeting.lastAnswer)
     var items = [
       MenuItem(title: "New chat", symbol: "plus.bubble", disabled: coach.answering, shortcut: .init("o", modifiers: [.command, .shift])) {
         coach.newChat()
       },
-      MenuItem(title: "Copy last answer", symbol: "doc.on.doc", disabled: lastAnswer == nil, shortcut: .init("c", modifiers: [.command, .shift])) {
-        copyText(lastAnswer?.plain ?? "")
+      MenuItem(title: "Copy last answer", symbol: "doc.on.doc", disabled: answer == nil, shortcut: .init("c", modifiers: [.command, .shift])) {
+        copyText(answer?.plain ?? "")
       },
     ]
     if !live {
@@ -85,15 +104,17 @@ struct CoachView: View {
     items += Intent.allCases.map { intent in
       MenuItem(title: intent.purpose, checked: meeting.intent == intent) { meeting.intent = intent }
     }
+    items.append(.divider)
+    if let setGoal { items.append(MenuItem(title: meeting.goal.isEmpty ? "Set a goal" : "Change the goal", symbol: "scope", run: setGoal)) }
     return items + [
-      .divider,
-      MenuItem(title: meeting.goal.isEmpty ? "Set a goal" : "Change the goal", symbol: "scope") { (editingGoal, typingGoal) = (true, true) },
       MenuItem(title: "Stay quiet in this meeting", symbol: "bell.slash", checked: meeting.quiet) { meeting.quiet.toggle() },
-      .divider, MenuItem(title: "Coach settings", symbol: "gearshape") { app.openSettings(.coach) },
+      .divider,
+      MenuItem(title: "Seamless during calls", symbol: "captions.bubble", checked: settings.coachMode == .seamless) { [settings] in
+        settings.coachMode = settings.coachMode == .seamless ? .window : .seamless
+      },
+      MenuItem(title: "Coach settings", symbol: "gearshape") { self.openSettings(.coach) },
     ]
   }
-
-  private var lastAnswer: Answer? { meeting.chat.last { $0.kind == .answer }.map { Answer($0.text) } }
 }
 
 private struct MessageView: View {
@@ -125,7 +146,7 @@ private struct MessageView: View {
             MessageAction.copy(message.text)
             MessageAction("Change and ask again", "pencil") {
               coach.rewind(to: message)
-              coach.draft = message.text
+              coach.retyped = message.text
             }
             .disabled(coach.answering)
           }
