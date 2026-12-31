@@ -2,6 +2,12 @@
 
 What people notice in each version, newest first. A release takes its notes from here.
 
+## 0.2.0
+
+- Seamless mode: the coach is a small bar at the top of the screen that opens when you ask, and what is said runs along the bottom like subtitles in a film. Turn it on under Settings, Coach, or in the coach's menu during a call. The small window stays the default.
+- Make seamless mode yours: keep the bar there or bring it with ⇧⌘K, put it in the middle or in a corner, and choose the subtitles' size, their background, and whether your own words are in them.
+- A question you typed and didn't send is still there when you open the coach again.
+
 ## 0.1.0
 
 - Cue, rebuilt for the Mac: smaller, quicker to open, and at home with the rest of your apps.

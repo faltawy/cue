@@ -106,6 +106,13 @@ final class AppModel {
   /// The meeting the small window is about.
   var floating: Meeting? { recorder.meeting ?? (floats == nil ? nil : library.selected) }
 
+  func news(in meeting: Meeting) -> News {
+    let approval = coach(for: meeting).approvals.first
+    // The newest suggestion, until it is rated, closed or too old to use.
+    let nudge = meeting.chat.last { $0.kind == .nudge }.flatMap { $0.id == freshNudge && $0.useful == nil ? $0 : nil }
+    return News(problem: meeting.problem, approval: approval, nudge: approval == nil ? nudge : nil)
+  }
+
   func float() {
     if recorder.meeting == nil, library.selected == nil { library.selected = library.meetings.first ?? library.add() }
     (floats, capsuleOpen) = (true, true)

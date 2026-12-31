@@ -123,8 +123,10 @@ final class Coach {
 
   func retry(_ question: String) async { await ask(question, with: attachments) }
 
+  /// What is typed and not asked yet, wherever the coach is open.
+  var draft = ""
   /// A question to be changed and asked again.
-  var draft: String?
+  var retyped: String?
 
   /// Forgets a question and everything after it.
   func rewind(to question: Message) {

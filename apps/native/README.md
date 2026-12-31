@@ -5,7 +5,7 @@ Cue rebuilt in Swift: records a call, shows the live transcript, coaches private
 - `scripts/build-tinyasr` builds the TinyASR library from a fixed version of its source. Needed once, and needs Rust.
 - `scripts/build-app` builds `build/Cue Native.app`, signed with the certificate named in `git config cue.signingIdentity` (or `CUE_SIGNING_IDENTITY`). Quit the app first.
 - `scripts/package` packs the built app into the disk image and the zip of a release (`docs/RELEASING.md`).
-- `swift run CueNative demo [worst] [summary|notes|transcript|review|settings [appearance|transcription|coach|tools]|capsule [open] [idle] [problem] [empty]|offer|approval] [--light|--dark] [--theme <name>] [--snapshot <png>]` opens made-up meetings, for working on the UI. With `worst`, the longest, shortest and oddest ones (`WorstCase`).
+- `swift run CueNative demo [worst] [summary|notes|transcript|review|settings [appearance|transcription|coach|tools]|capsule [open] [idle] [problem] [empty] [nudge] [subtitles]|offer|approval] [--light|--dark] [--theme <name>] [--snapshot <png>]` opens made-up meetings, for working on the UI. With `worst`, the longest, shortest and oddest ones (`WorstCase`). `-coachMode seamless` shows the seamless look.
 - `swift run CueNative transcribe|ask|watch|summarize|coach|rewrite|import …` runs one part without the window. Settings can follow, like `-assistant codex -speech deepgram`; `CUE_KEY` and `CUE_SPEECH_URL` stand in for the saved key and the real service.
 - `swift test`; `xcrun swift-format format -i -r Sources Tests`
 

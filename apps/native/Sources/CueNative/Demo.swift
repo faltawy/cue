@@ -1,6 +1,6 @@
 import SwiftUI
 
-/// `CueNative demo [worst] [summary|notes|transcript|review|settings [appearance|transcription|coach|tools]|capsule [open] [idle] [problem] [empty]|offer|approval] [--light|--dark] [--theme <name>] [--snapshot <png>]`: made-up meetings, for working on the UI.
+/// `CueNative demo [worst] [summary|notes|transcript|review|settings [appearance|transcription|coach|tools]|capsule [open] [idle] [problem] [empty] [nudge] [subtitles]|offer|approval] [--light|--dark] [--theme <name>] [--snapshot <png>] [-coachMode seamless]`: made-up meetings, for working on the UI.
 @MainActor
 enum Demo {
   nonisolated static let isOn = CommandLine.arguments.contains("demo")
@@ -120,17 +120,23 @@ enum Demo {
     guard words.contains("capsule") || words.contains("offer") else { return }
     app.capsuleOpen = words.contains("open")
     if words.contains("problem") { app.library.meetings.first?.problem = "Transcription stopped: the connection was lost. The recording goes on." }
+    if words.contains("nudge") { app.freshNudge = app.library.meetings.first?.chat.last?.id }
     if words.contains("empty") { app.library.meetings.first?.transcript = Transcript() }
     guard words.contains("--snapshot") else { return }
-    let place = CapsulePlace()
+    if words.contains("subtitles"), let meeting = app.library.meetings.first {
+      window.contentView = NSHostingView(rootView: SubtitlesView(meeting: meeting, settings: app.settings, width: 1_040).background(Color.muted))
+      return window.setContentSize(NSSize(width: 1_100, height: 200))
+    }
+    let place = FloatingPlace()
     let view = NSHostingView(
-      rootView: CapsuleView(app: app, place: place, demo: capsule(app), demoCall: call).background(Color.muted).ignoresSafeArea())
+      rootView: FloatingView(app: app, mode: app.settings.coachMode, place: place, demo: capsule(app), demoCall: call).background(Color.muted)
+        .ignoresSafeArea())
     view.sizingOptions = []
     window.minSize = .zero
     window.contentView = NSView()
     window.contentView?.addSubview(view)
     place.makeRoom = { [weak window] room in
-      window?.setContentSize(room.insetBy(dx: -CapsulePlace.margin, dy: -CapsulePlace.margin).size)
+      window?.setContentSize(room.insetBy(dx: -FloatingPlace.margin, dy: -FloatingPlace.margin).size)
       if let content = window?.contentView { view.frame = place.frame(in: content) }
     }
   }
@@ -146,9 +152,9 @@ enum Demo {
   private static func capsule(_ app: AppModel) -> Meeting? { call == nil ? app.library.meetings.first : nil }
 
   /// The small window as it floats during a call.
-  static func floating(_ app: AppModel) -> CapsuleWindow? {
+  static func floating(_ app: AppModel) -> FloatingWindow? {
     guard CommandLine.arguments.contains("capsule") || call != nil else { return nil }
-    return CapsuleWindow(app: app, demo: capsule(app), demoCall: call)
+    return FloatingWindow(app: app, mode: app.settings.coachMode, demo: capsule(app), demoCall: call)
   }
 
   static func snapshot(of window: NSWindow) -> Bool {

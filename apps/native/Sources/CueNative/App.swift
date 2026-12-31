@@ -47,7 +47,7 @@ enum CueNative {
       submenu(
         "Window",
         [
-          ("Show or Hide the Small Window", #selector(AppDelegate.toggleSmallWindow), ""), ("Close", #selector(NSWindow.performClose), "w"),
+          ("Show or Hide the Coach on Top", #selector(AppDelegate.toggleFloating), ""), ("Close", #selector(NSWindow.performClose), "w"),
           ("Minimize", #selector(NSWindow.performMiniaturize), "m"),
         ]),
     ]
@@ -60,7 +60,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
   private lazy var app = AppModel(
     library: Demo.isOn ? (CommandLine.arguments.contains("worst") ? WorstCase.library() : Demo.library()) : Library(root: Library.defaultRoot))
   private var window: NSWindow!
-  private var capsule: CapsuleWindow!
+  private var floating: FloatingWindow?
+  private lazy var subtitles = SubtitlesWindow(settings: app.settings)
   private var hotKey: HotKey?
   /// `NSApp.isActive` also says so while the small window has the keyboard and the call's app is in front.
   private var inFront = false
@@ -95,7 +96,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
     if Demo.isOn { Demo.show(app, in: window) }
     if Demo.snapshot(of: window) { return }
     if Demo.isOn, let floating = Demo.floating(app) {
-      capsule = floating
+      self.floating = floating
       let open = app.capsuleOpen
       app.float()
       app.capsuleOpen = open
@@ -103,8 +104,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
     }
     if !Demo.isOn {
       app.settings.adoptFromCue()
-      capsule = CapsuleWindow(app: app)
-      menuBar = MenuBar(app: app, capsule: capsule)
+      menuBar = MenuBar(app: app) { [weak self] in self?.floats ?? false }
       _ = app.notifier  // A click on a notification can be what starts Cue.
       app.watchCalls()
       app.watchCalendar()
@@ -124,10 +124,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
 
   /// ⇧⌘K from any app: the coach.
   private func summon() {
-    if !inFront, app.recorder.meeting != nil || capsule.shown {
-      if capsule.shown { app.capsuleOpen.toggle() } else { app.float() }
+    if !inFront, app.recorder.meeting != nil || floats || floating?.shown == true {
+      if floats { app.capsuleOpen.toggle() } else { app.float() }
       updateWindows()
-      if app.capsuleOpen { capsule.takeKeyboard() }
+      if app.capsuleOpen { floating?.takeKeyboard() }
     } else {
       app.closeSettings()
       app.showsCoach = true
@@ -171,12 +171,25 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
   private func updateWindows() {
     let recording = app.recorder.state != .idle
     window?.sharingType = app.hides ? .none : .readOnly
-    capsule?.hides = app.settings.hidden
-    capsule?.open = app.capsuleOpen
+    if floating?.mode != app.settings.coachMode {
+      floating?.close()
+      floating = FloatingWindow(app: app, mode: app.settings.coachMode)
+      floating?.dropped = { [weak self] in self?.updateWindows() }
+    }
+    floating?.hides = app.settings.hidden
+    floating?.open = app.capsuleOpen
     let asks = recording ? app.callEnded : app.callOffer != nil
     menuBar?.update()
-    capsule?.show(asks || (app.floats ?? (recording && !inFront)) && app.floating != nil)
+    let seamless = app.settings.coachMode == .seamless
+    let waits = seamless && !app.settings.barStays && !app.capsuleOpen && app.floating.map(app.news)?.id.isEmpty != false
+    floating?.show(asks || floats && !waits)
+    subtitles.hides = app.settings.hidden
+    let captioned = seamless && recording && floats && app.settings.subtitles != .off
+    subtitles.show(captioned ? app.floating : nil, on: floating?.screen ?? .zero)
   }
+
+  /// The coach is on top of other apps, though in the seamless look its bar may wait to be called.
+  private var floats: Bool { (app.floats ?? (app.recorder.state != .idle && !inFront)) && app.floating != nil }
 
   func application(_: NSApplication, continue activity: NSUserActivity, restorationHandler _: @escaping ([any NSUserActivityRestoring]) -> Void)
     -> Bool
@@ -186,7 +199,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
     return true
   }
 
-  @objc func toggleSmallWindow() { capsule.shown ? app.unfloat() : app.float() }
+  @objc func toggleFloating() { floats ? app.unfloat() : app.float() }
 
   @objc func checkForUpdates() {
     app.openSettings(.updates)

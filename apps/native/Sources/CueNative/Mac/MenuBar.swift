@@ -4,11 +4,12 @@ import AppKit
 @MainActor
 final class MenuBar: NSObject, NSMenuDelegate {
   private let app: AppModel
-  private let capsule: CapsuleWindow
+  private let floats: () -> Bool
   private let item = NSStatusBar.system.statusItem(withLength: NSStatusItem.variableLength)
 
-  init(app: AppModel, capsule: CapsuleWindow) {
-    (self.app, self.capsule) = (app, capsule)
+  /// `floats` says whether the coach is on top of other apps now.
+  init(app: AppModel, floats: @escaping () -> Bool) {
+    (self.app, self.floats) = (app, floats)
     super.init()
     item.button?.imagePosition = .imageLeading
     item.menu = NSMenu()
@@ -43,10 +44,10 @@ final class MenuBar: NSObject, NSMenuDelegate {
     }
     menu.addItem(.separator())
     add("Open Cue", to: menu) { [app] in app.openMain?() }
-    if capsule.shown {
-      add("Hide the Small Window", to: menu) { [app] in app.unfloat() }
+    if floats() {
+      add("Hide the Coach", to: menu) { [app] in app.unfloat() }
     } else {
-      add("Show the Small Window", to: menu) { [app] in app.float() }
+      add("Show the Coach on Top", to: menu) { [app] in app.float() }
     }
     add("Settings…", to: menu) { [app] in app.openSettings(.general) }
     if case .ready(let version) = app.updates.state, app.updateWaits == nil {
