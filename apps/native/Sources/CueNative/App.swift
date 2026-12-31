@@ -34,7 +34,8 @@ enum CueNative {
       submenu(
         "Cue",
         [
-          ("Settings…", #selector(AppDelegate.openSettings), ","), ("Hide Cue", #selector(NSApplication.hide), "h"),
+          ("Check for Updates…", #selector(AppDelegate.checkForUpdates), ""), ("Settings…", #selector(AppDelegate.openSettings), ","),
+          ("Hide Cue", #selector(NSApplication.hide), "h"),
           ("Quit Cue", #selector(NSApplication.terminate), "q"),
         ]),
       submenu(
@@ -179,6 +180,11 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
   }
 
   @objc func toggleSmallWindow() { capsule.shown ? app.unfloat() : app.float() }
+
+  @objc func checkForUpdates() {
+    app.openSettings(.updates)
+    Task { await app.updates.check() }
+  }
 
   @objc func openSettings() { app.openSettings(.general) }
 

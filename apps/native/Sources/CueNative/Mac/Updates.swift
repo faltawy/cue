@@ -24,10 +24,11 @@ final class Updates {
     }
     let tag: String
     let draft: Bool
+    let body: String?
     let assets: [Asset]
     enum CodingKeys: String, CodingKey {
       case tag = "tag_name"
-      case draft, assets
+      case draft, body, assets
     }
 
     /// The desktop app's tags have no "native-", and a version still being tried has a "-beta" or the like.
@@ -39,13 +40,25 @@ final class Updates {
   }
 
   static let version = Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String ?? ""
-  /// Only a released Cue updates itself; one built on this Mac stays as it is.
+  /// Only a released Cue looks for updates by itself; one built on this Mac does when asked.
   static let released = Bundle.main.infoDictionary?["CueUpdates"] as? Bool ?? false
   private static let feed = URL(string: "https://api.github.com/repos/faltawy/cue/releases?per_page=50")!
 
   private(set) var state = State.idle
   private(set) var checked: Date?
+  /// What the new version brings, in Markdown.
+  private(set) var notes = ""
   @ObservationIgnored private var app: URL?
+
+  init(state: State = .idle, notes: String = "") { (self.state, self.notes) = (state, notes) }
+
+  var isReady: Bool { if case .ready = state { true } else { false } }
+  var busy: Bool {
+    switch state {
+    case .checking, .downloading: true
+    case .idle, .ready, .failed: false
+    }
+  }
 
   func check() async {
     switch state {
@@ -60,7 +73,7 @@ final class Updates {
         state = .idle
         return
       }
-      state = .downloading(new.version)
+      (state, notes) = (.downloading(new.version), new.notes)
       app = try await Self.fetch(new.version, from: new.download)
       state = .ready(new.version)
     } catch {
@@ -96,8 +109,8 @@ final class Updates {
     }
   }
 
-  nonisolated static func newest(in releases: [Release], after current: String) -> (version: String, download: URL)? {
-    releases.compactMap { release in release.version.flatMap { version in release.download.map { (version, $0) } } }
+  nonisolated static func newest(in releases: [Release], after current: String) -> (version: String, download: URL, notes: String)? {
+    releases.compactMap { release in release.version.flatMap { version in release.download.map { (version, $0, release.body ?? "") } } }
       .filter { isNewer($0.0, than: current) }.max { isNewer($1.0, than: $0.0) }
   }
 

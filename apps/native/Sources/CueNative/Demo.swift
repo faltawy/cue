@@ -135,6 +135,11 @@ enum Demo {
     }
   }
 
+  static var updates: Updates {
+    CommandLine.arguments.contains("ready")
+      ? Updates(state: .ready("0.2.0"), notes: "- Follow a call in two languages at once.\n- Summaries are written faster.") : Updates()
+  }
+
   /// The small window without a recording.
   static var isIdle: Bool { CommandLine.arguments.contains("idle") }
   private static var call: String? { CommandLine.arguments.contains("offer") ? "com.apple.FaceTime" : nil }

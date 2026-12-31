@@ -8,7 +8,7 @@ final class AppModel {
   let recorder = Recorder()
   let player = Player()
   let dictation = Dictation()
-  let updates = Updates()
+  let updates = Demo.isOn ? Demo.updates : Updates()
   var showsCoach = true
   /// Something that isn't about one meeting.
   var notice: String?

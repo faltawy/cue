@@ -4,7 +4,7 @@ import SwiftUI
 /// Takes the whole window. Everything saves as it changes.
 struct SettingsView: View {
   enum Page: String, CaseIterable {
-    case general, appearance, transcription, coach, tools
+    case general, appearance, transcription, coach, tools, updates
 
     var symbol: String {
       switch self {
@@ -13,6 +13,7 @@ struct SettingsView: View {
       case .transcription: "waveform"
       case .coach: "bubble.left"
       case .tools: "wrench.and.screwdriver"
+      case .updates: "arrow.down.circle"
       }
     }
   }
@@ -33,6 +34,7 @@ struct SettingsView: View {
           case .transcription: TranscriptionSettings(settings: app.settings, people: app.library.people)
           case .coach: CoachSettings(settings: app.settings)
           case .tools: ToolSettings(app: app, settings: app.settings)
+          case .updates: UpdateSettings(app: app, settings: app.settings)
           }
         }
         .frame(maxWidth: 600, alignment: .leading).padding(.horizontal, 32).padding(.vertical, 48).frame(maxWidth: .infinity)
@@ -55,7 +57,7 @@ struct SettingsView: View {
       }
       .buttonStyle(.cue(.ghost)).keyboardShortcut(.cancelAction).help("Back to your meetings (Esc)").padding(.top, 48).padding(.bottom, 8)
       ForEach(Page.allCases, id: \.self) { item in
-        PageRow(page: item, selected: item == page) { app.settingsPage = item }
+        PageRow(page: item, selected: item == page, news: item == .updates && app.updates.isReady) { app.settingsPage = item }
       }
       Spacer()
       if app.recorder.state != .idle { RecordButton(app: app) }
@@ -67,6 +69,7 @@ struct SettingsView: View {
 private struct PageRow: View {
   let page: SettingsView.Page
   let selected: Bool
+  let news: Bool
   let open: () -> Void
   @State private var hovering = false
 
@@ -75,6 +78,8 @@ private struct PageRow: View {
       HStack(spacing: 8) {
         Image(systemName: page.symbol).font(.system(size: 12)).foregroundStyle(Color.mutedForeground).frame(width: 18)
         Text(page.rawValue.capitalizedFirst).font(selected ? .uiMedium : .ui).foregroundStyle(Color.foreground)
+        Spacer(minLength: 0)
+        if news { Circle().fill(Color.primary).frame(width: 6, height: 6).accessibilityLabel("New version ready") }
       }
       .frame(maxWidth: .infinity, alignment: .leading).padding(.horizontal, 10).frame(height: 32)
       .sidebarRow(selected: selected, hovering: hovering)
@@ -113,44 +118,6 @@ private struct GeneralSettings: View {
       }
     SettingRow(title: "Meetings from the old Cue", detail: "Copies any that aren't here yet. The old app keeps its own.", beside: true) {
       Button("Import") { app.importFromCue() }.buttonStyle(.cue(.secondary))
-    }
-    if Updates.released {
-      SettingSwitch(
-        title: "Update by itself",
-        detail: "Gets new versions from GitHub, and installs them when you quit or restart Cue. Nothing about you is sent.",
-        isOn: $settings.updates)
-      UpdateRow(app: app)
-    }
-  }
-}
-
-private struct UpdateRow: View {
-  let app: AppModel
-
-  var body: some View {
-    SettingRow(title: "Cue \(Updates.version)", detail: detail, beside: true) {
-      if case .ready = app.updates.state {
-        Button("Restart to update") { app.updates.restart() }.buttonStyle(.cue(.primary)).disabled(app.updateWaits != nil)
-      } else {
-        Button("Check now") { Task { await app.updates.check() } }.buttonStyle(.cue(.secondary)).disabled(busy)
-      }
-    }
-  }
-
-  private var busy: Bool {
-    switch app.updates.state {
-    case .checking, .downloading: true
-    case .idle, .ready, .failed: false
-    }
-  }
-
-  private var detail: String {
-    switch app.updates.state {
-    case .idle: app.updates.checked.map { "Up to date, checked at \($0.formatted(date: .omitted, time: .shortened))." } ?? "Not checked yet."
-    case .checking: "Checking…"
-    case .downloading(let version): "Downloading \(version)…"
-    case .ready(let version): app.updateWaits ?? "\(version) is ready."
-    case .failed(let problem): problem
     }
   }
 }

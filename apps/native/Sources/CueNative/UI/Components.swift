@@ -78,6 +78,7 @@ extension ButtonStyle where Self == CueButton {
 /// The system's switch is glass on this macOS; this one is ink.
 struct CueSwitch: ToggleStyle {
   @Environment(\.colorScheme) private var scheme
+  @Environment(\.isEnabled) private var enabled
 
   func makeBody(configuration: Configuration) -> some View {
     Button {
@@ -91,7 +92,7 @@ struct CueSwitch: ToggleStyle {
         }
         .contentShape(.capsule).motion(.layout, value: configuration.isOn)
     }
-    .buttonStyle(.bare).accessibilityRepresentation { Toggle(isOn: configuration.$isOn) { configuration.label } }
+    .buttonStyle(.bare).opacity(enabled ? 1 : 0.5).accessibilityRepresentation { Toggle(isOn: configuration.$isOn) { configuration.label } }
   }
 }
 
