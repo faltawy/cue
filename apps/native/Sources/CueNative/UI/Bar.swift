@@ -90,7 +90,7 @@ struct BarView: FloatingContent {
 
   private var rest: some View {
     let answering = meeting.map { app.coach(for: $0).answering } ?? false
-    let answered = meeting.map { unread(in: $0).last?.kind == .answer } ?? false
+    let answered = meeting.map { unread(in: $0).contains { $0.kind == .answer } } ?? false
     return HStack(spacing: 0) {
       Button {
         app.capsuleOpen = true
@@ -126,9 +126,9 @@ struct BarView: FloatingContent {
 
   private func asking(_ meeting: Meeting) -> some View {
     let coach = app.coach(for: meeting)
-    let shown = unread(in: meeting)
+    let shown = unread(in: meeting).filter { $0.kind != .nudge }
     return VStack(spacing: 0) {
-      Composer(app: app, meeting: meeting, live: recording, next: meeting.lastAnswer?.next, startsTyping: true, slim: true)
+      Composer(app: app, meeting: meeting, live: recording, next: nil, startsTyping: true, slim: true)
         .overlay(alignment: .topLeading) { mark.padding(.leading, 14).frame(height: Self.line) }
         .overlay(alignment: .topTrailing) {
           HStack(spacing: 0) {
@@ -140,7 +140,7 @@ struct BarView: FloatingContent {
       if let problem = meeting.problem ?? app.silence { Notice(text: problem).padding([.horizontal, .bottom], 12) }
       if !shown.isEmpty || !coach.approvals.isEmpty || coach.reviewing {
         ChatScroller {
-          ChatView(app: app, meeting: meeting, messages: Array(shown)).padding(14)
+          ChatView(app: app, meeting: meeting, messages: shown).padding(14)
             .onGeometryChange(for: CGFloat.self, of: \.size.height) { chatHeight = $0 }
         }
         .frame(height: min(chatHeight, 340)).hairline(.top)
@@ -176,32 +176,16 @@ struct BarView: FloatingContent {
     VStack(spacing: 0) {
       HStack(spacing: 8) {
         mark
-        Text(lastNews.title).font(.ui)
+        Text(lastNews.approval == nil ? "Something went wrong" : "The coach needs your yes").font(.ui)
           .foregroundStyle(Color.mutedForeground).lineLimit(1)
         Spacer(minLength: 8)
-        if lastNews.approval == nil { IconButton("Close", "xmark") { (app.freshNudge, meeting.problem) = (nil, nil) } }
+        if lastNews.approval == nil { IconButton("Close", "xmark") { meeting.problem = nil } }
       }
       .padding(.leading, 12).padding(.trailing, lastNews.approval == nil ? 6 : 12).frame(height: 38)
       if let problem = lastNews.problem { Notice(text: problem).padding([.horizontal, .bottom], 10) }
       if let approval = lastNews.approval {
         Confirmation(approval: approval) { app.coach(for: meeting).answer(approval, yes: $0) }.padding([.horizontal, .bottom], 10)
-      } else if let move = lastNews.nudge?.move {
-        VStack(alignment: .leading, spacing: 6) {
-          Text(move.line).font(.spoken).lineSpacing(4).foregroundStyle(Color.foreground).textSelection(.enabled)
-            .fixedSize(horizontal: false, vertical: true).direction(of: move.line)
-          if let caveat = move.caveat, !caveat.isEmpty {
-            Text(caveat).font(.ui).foregroundStyle(Color.mutedForeground).fixedSize(horizontal: false, vertical: true).direction(of: caveat)
-          }
-        }
-        .padding(.horizontal, 14).padding(.bottom, 14)
       }
     }
-  }
-}
-
-extension News {
-  fileprivate var title: String {
-    if approval != nil { return "The coach needs your yes" }
-    return nudge?.move.map { "\($0.verb.rawValue) · \($0.headline)" } ?? "Something went wrong"
   }
 }

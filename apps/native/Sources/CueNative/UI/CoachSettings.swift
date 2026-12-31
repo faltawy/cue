@@ -46,7 +46,8 @@ struct CoachSettings: View {
     }
     SettingSwitch(
       title: "Speak up during calls",
-      detail: "The coach suggests a line when it matters, and looks up what you were asked. At most once a minute and four times in ten minutes.",
+      detail:
+        "The coach suggests a line when it matters, and looks up what you were asked. At most once a minute and four times in ten minutes. Seamless mode doesn't show them; they are in Cue.",
       isOn: $settings.nudges)
   }
 
@@ -62,7 +63,7 @@ struct CoachSettings: View {
     if settings.coachMode == .seamless {
       SettingRow(
         title: "The bar",
-        detail: settings.barStays ? "Small at the top all through the call." : "Comes with ⇧⌘K, and when the coach has something to say.",
+        detail: settings.barStays ? "Small at the top all through the call." : "Comes with ⇧⌘K, and when something needs your answer.",
         beside: true
       ) {
         Segmented(options: [(true, "Always there"), (false, "When called")], selection: $settings.barStays)

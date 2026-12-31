@@ -8,7 +8,7 @@ struct Composer: View {
   /// What the last answer suggests asking next.
   let next: String?
   var startsTyping = false
-  /// One line without a box, with everything else under it.
+  /// One line without a box and without questions to pick from.
   var slim = false
   @State private var attachments: [Attachment] = []
   @State private var skills: [Skill] = []
@@ -29,22 +29,15 @@ struct Composer: View {
   var body: some View {
     Group {
       if slim {
-        VStack(alignment: .leading, spacing: 4) {
+        VStack(alignment: .leading, spacing: 0) {
           line
           Group {
             chosen
             suggested
-            if query == nil {
-              HStack(spacing: 2) {
-                chips
-                choices(namesFolder: false)
-              }
-            }
             if let problem { Notice(text: problem) }
           }
-          .padding(.horizontal, 12)
+          .padding([.horizontal, .bottom], 12)
         }
-        .padding(.bottom, 12)
       } else {
         VStack(alignment: .leading, spacing: 8) {
           suggested
@@ -99,6 +92,7 @@ struct Composer: View {
   private var line: some View {
     HStack(spacing: 6) {
       field.font(.asking)
+      choices(namesFolder: false)
       MenuButton("Add to your question", "plus", items: additions)
       if !live { microphone }
       send

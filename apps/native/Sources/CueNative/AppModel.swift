@@ -110,7 +110,9 @@ final class AppModel {
     let approval = coach(for: meeting).approvals.first
     // The newest suggestion, until it is rated, closed or too old to use.
     let nudge = meeting.chat.last { $0.kind == .nudge }.flatMap { $0.id == freshNudge && $0.useful == nil ? $0 : nil }
-    return News(problem: meeting.problem, approval: approval, nudge: approval == nil ? nudge : nil)
+    // The seamless look keeps suggestions out of the way. They are in the chat, in Cue.
+    let shows = approval == nil && settings.coachMode == .window
+    return News(problem: meeting.problem, approval: approval, nudge: shows ? nudge : nil)
   }
 
   func float() {

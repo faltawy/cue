@@ -84,7 +84,7 @@ final class Settings {
   /// Coach speaks up by itself during a call.
   var nudges: Bool { didSet { store.set(nudges, forKey: "nudges") } }
   var coachMode: CoachMode { didSet { store.set(coachMode.rawValue, forKey: "coachMode") } }
-  /// The seamless look's bar is there all through the call, and not only when it is called or has something to say.
+  /// The seamless look's bar is there all through the call, and not only when it is called or needs an answer.
   var barStays: Bool { didSet { store.set(barStays, forKey: "barStays") } }
   var subtitles: SubtitleStyle { didSet { store.set(subtitles.rawValue, forKey: "subtitles") } }
   var subtitleSize: SubtitleSize { didSet { store.set(subtitleSize.rawValue, forKey: "subtitleSize") } }
