@@ -82,3 +82,16 @@ import Testing
   meeting.summary = "Intro.\n\n# Price\n- They want the **yearly** price.\n  - For 50 people.\n- متى نبدأ؟\n- Three\n- Four"
   #expect(meeting.gist == ["They want the yearly price.", "متى نبدأ؟", "Three"])
 }
+
+@Test func markdownKeepsTablesBoxesAndAddresses() {
+  let blocks = MarkdownBlock.parse("- [x] Call\n- See https://example.com/a\n\n| Plan | Seats |\n|---|---|\n| Basic | |\n| Growth | 12 |\n\n> Later")
+  #expect(blocks.map(\.kind).prefix(2) == [.item(.box(checked: true), depth: 1), .item(.bullet, depth: 1)])
+  #expect(blocks[0].plain == "Call")
+  #expect(blocks[1].text.runs.compactMap(\.link).map(\.absoluteString) == ["https://example.com/a"])
+  guard case .table(let rows) = blocks[2].kind else {
+    Issue.record("the table is gone")
+    return
+  }
+  #expect(rows.map { $0.map { String($0.characters) } } == [["Plan", "Seats"], ["Basic", ""], ["Growth", "12"]])
+  #expect(blocks[3].kind == .quote && blocks[3].plain == "Later")
+}

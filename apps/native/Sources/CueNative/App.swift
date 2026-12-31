@@ -51,7 +51,8 @@ enum CueNative {
 
 @MainActor
 final class AppDelegate: NSObject, NSApplicationDelegate {
-  private lazy var app = AppModel(library: Demo.isOn ? Demo.library() : Library(root: Library.defaultRoot))
+  private lazy var app = AppModel(
+    library: Demo.isOn ? (CommandLine.arguments.contains("worst") ? WorstCase.library() : Demo.library()) : Library(root: Library.defaultRoot))
   private var window: NSWindow!
   private var capsule: CapsuleWindow!
   private var hotKey: HotKey?

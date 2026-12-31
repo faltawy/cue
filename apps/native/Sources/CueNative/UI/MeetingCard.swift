@@ -3,6 +3,7 @@ import SwiftUI
 /// What a meeting was about, without opening it.
 struct MeetingCard: View {
   let meeting: Meeting
+  let live: Bool
 
   var body: some View {
     let gist = meeting.gist
@@ -13,29 +14,42 @@ struct MeetingCard: View {
         Text([when, meeting.length].compactMap(\.self).joined(separator: " · ")).font(.caption_).foregroundStyle(Color.mutedForeground)
           .monospacedDigit()
       }
-      if !meeting.people.isEmpty {
+      if let people {
         Label {
-          Text(meeting.people.formatted(.list(type: .and))).lineLimit(2)
+          Text(people).lineLimit(3)
         } icon: {
           Image(systemName: "person.2").font(.system(size: 10))
         }
         .font(.label).foregroundStyle(Color.mutedForeground)
       }
-      if gist.isEmpty {
-        Text(meeting.isEmpty ? "Nothing in it yet." : "No summary yet.").font(.label).foregroundStyle(Color.mutedForeground)
-      } else {
-        VStack(alignment: .leading, spacing: 5) {
-          ForEach(gist, id: \.self) { point in
+      if let missing { Text(missing).font(.label).foregroundStyle(Color.mutedForeground) }
+      if !gist.isEmpty {
+        VStack(alignment: .leading, spacing: 6) {
+          ForEach(gist.indices, id: \.self) { index in
             HStack(alignment: .firstTextBaseline, spacing: 6) {
-              Text("•").foregroundStyle(Color.mutedForeground)
-              Text(point).foregroundStyle(Color.foreground).lineLimit(2)
+              if gist.count > 1 { Text("•").foregroundStyle(Color.mutedForeground) }
+              Text(gist[index]).foregroundStyle(Color.foreground).lineLimit(3)
             }
-            .font(.label).direction(of: point)
+            .font(.label).direction(of: gist[index])
           }
         }
       }
     }
     .frame(maxWidth: .infinity, alignment: .leading)
+  }
+
+  /// The first few. Someone who is only an address goes by what is before the @.
+  private var people: String? {
+    let names = meeting.people.map { $0.contains("@") ? String($0.prefix { $0 != "@" }) : $0 }
+    let shown = names.count > 5 ? names.prefix(4) + ["\(names.count - 4) more"] : names[...]
+    return names.isEmpty ? nil : shown.formatted(.list(type: .and))
+  }
+
+  private var missing: String? {
+    if live { return "Recording now." }
+    guard meeting.summary.isEmpty else { return nil }
+    if meeting.summarizing { return "Writing the summary…" }
+    return meeting.isEmpty ? (meeting.notes.isEmpty ? "Nothing in it yet." : nil) : "No summary yet."
   }
 
   private var when: String {
@@ -50,10 +64,8 @@ extension Meeting {
 
   /// The first points of the summary, or of the notes before there is one.
   var gist: [String] {
-    let lines = (summary.isEmpty ? notes : summary).split(separator: "\n").filter { !$0.hasPrefix("#") }
-    let points = lines.filter { $0.hasPrefix("- ") || $0.hasPrefix("* ") }.map { $0.dropFirst(2) }
-    return (points.isEmpty ? lines : points).prefix(3).map { line in
-      (try? AttributedString(markdown: String(line))).map { String($0.characters) } ?? String(line)
-    }
+    let blocks = MarkdownBlock.parse(summary.isEmpty ? notes : summary)
+    let points = blocks.filter { if case .item(let marker, depth: 1) = $0.kind { marker != .none } else { false } }
+    return (points.isEmpty ? blocks.filter { $0.kind == .text } : points).prefix(3).map(\.plain)
   }
 }

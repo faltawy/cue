@@ -47,7 +47,8 @@ struct MeetingView: View {
   private var header: some View {
     HStack(spacing: 8) {
       VStack(alignment: .leading, spacing: 0) {
-        TextField("Untitled", text: $meeting.title).textFieldStyle(.plain).font(.strong).foregroundStyle(Color.foreground)
+        TextField("Untitled", text: $meeting.title).textFieldStyle(.plain).truncationMode(.tail).font(.strong).foregroundStyle(Color.foreground).help(
+          meeting.title)
         Text(meeting.date.formatted(.dateTime.weekday(.abbreviated).day().month().hour().minute())).font(.caption_).foregroundStyle(
           Color.mutedForeground
         )
@@ -110,7 +111,7 @@ struct MeetingView: View {
       }
     } else {
       ScrollView {
-        MarkdownText(meeting.summary).frame(maxWidth: 720).padding(.horizontal, 24).padding(.vertical, 20).frame(maxWidth: .infinity)
+        MarkdownText(meeting.summary).frame(maxWidth: 720).padding(.horizontal, 24).padding(.top, 20).padding(.bottom, 60).frame(maxWidth: .infinity)
       }
       .overlay(alignment: .bottomTrailing) {
         Button("Edit") { editing = true }.buttonStyle(.cue(.secondary)).padding(16)

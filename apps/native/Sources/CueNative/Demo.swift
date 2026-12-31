@@ -1,6 +1,6 @@
 import SwiftUI
 
-/// `CueNative demo [summary|notes|transcript|review|settings [appearance|transcription|coach|tools]|capsule [open]|offer|approval] [--light|--dark] [--theme <name>] [--snapshot <png>]`: made-up meetings, for working on the UI.
+/// `CueNative demo [worst] [summary|notes|transcript|review|settings [appearance|transcription|coach|tools]|capsule [open]|offer|approval] [--light|--dark] [--theme <name>] [--snapshot <png>]`: made-up meetings, for working on the UI.
 @MainActor
 enum Demo {
   nonisolated static let isOn = CommandLine.arguments.contains("demo")

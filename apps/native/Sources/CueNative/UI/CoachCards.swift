@@ -52,7 +52,7 @@ struct MoveCard: View {
     Card(accent: accent) {
       VStack(alignment: .leading, spacing: 2) {
         Text(move.label).font(.captionMedium).foregroundStyle(Color.mutedForeground)
-        Text(move.headline).font(.strong).foregroundStyle(Color.foreground)
+        Text(move.headline).font(.strong).foregroundStyle(Color.foreground).direction(of: move.headline)
       }
       VStack(alignment: .leading, spacing: 2) {
         Text(move.verb.rawValue).font(.captionMedium).foregroundStyle(Color.mutedForeground)
@@ -107,7 +107,7 @@ struct TalkBars: View {
     VStack(alignment: .leading, spacing: 6) {
       ForEach(talk.shares, id: \.name) { share in
         HStack(spacing: 8) {
-          Text(share.name).font(.label).foregroundStyle(Color.mutedForeground).lineLimit(1).frame(width: 84, alignment: .leading)
+          Text(share.name).font(.label).foregroundStyle(Color.mutedForeground).lineLimit(1).frame(width: 84, alignment: .leading).help(share.name)
           GeometryReader { area in
             Capsule().fill(Color.input).overlay(alignment: .leading) {
               Capsule().fill(share.name == "You" ? Color.foreground : .mutedForeground).frame(

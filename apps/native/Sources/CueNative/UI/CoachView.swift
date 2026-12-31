@@ -45,7 +45,7 @@ struct CoachView: View {
     HStack(spacing: 8) {
       Image(systemName: "scope").font(.system(size: 12)).foregroundStyle(Color.mutedForeground)
       TextField(text: $meeting.goal, prompt: Text("What do you want from this meeting?").foregroundStyle(Color.mutedForeground)) { EmptyView() }
-        .textFieldStyle(.plain).font(.ui).foregroundStyle(Color.foreground).focused($typingGoal).onSubmit { typingGoal = false }
+        .textFieldStyle(.plain).truncationMode(.tail).font(.ui).foregroundStyle(Color.foreground).focused($typingGoal).onSubmit { typingGoal = false }
         .onExitCommand { typingGoal = false }.help("Your goal. Only the coach sees it.")
     }
     .padding(.horizontal, 16).frame(height: 34).hairline(.bottom)
@@ -126,10 +126,13 @@ private struct MessageView: View {
             .disabled(coach.answering)
           }
           .opacity(hovering ? 1 : 0).motion(.hover, value: hovering)
-          Text(message.text).font(.reading).foregroundStyle(Color.foreground).textSelection(.enabled)
+          Text(message.text).font(.reading).foregroundStyle(Color.foreground).textSelection(.enabled).multilineTextAlignment(.leading)
+            .environment(\.layoutDirection, isRightToLeft(message.text) ? .rightToLeft : .leftToRight)
             .padding(.horizontal, 12).padding(.vertical, 8).background(Color.muted, in: .rect(cornerRadius: Radius.xl))
         }
-        if !extras.isEmpty { Text(extras.joined(separator: " · ")).font(.caption_).foregroundStyle(Color.mutedForeground).lineLimit(2) }
+        if !extras.isEmpty {
+          Text(extras.joined(separator: " · ")).font(.caption_).foregroundStyle(Color.mutedForeground).multilineTextAlignment(.trailing).lineLimit(2)
+        }
       }
       .frame(maxWidth: .infinity, alignment: .trailing).contentShape(.rect).onHover { hovering = $0 }
     case .answer:
@@ -145,7 +148,8 @@ private struct MessageView: View {
             MessageAction.copy(answer.plain)
             if last { MessageAction("Answer again", "arrow.clockwise") { Task { await coach.again() } }.disabled(coach.answering) }
           }
-          .padding(.leading, -8).opacity(last || hovering ? 1 : 0).motion(.hover, value: hovering)
+          // An older answer's are only there to be found, so they don't push the next question away.
+          .padding(.leading, -8).padding(.bottom, last ? 0 : -14).opacity(last || hovering ? 1 : 0).motion(.hover, value: hovering)
         }
       }
       .frame(maxWidth: .infinity, alignment: .leading).contentShape(.rect).onHover { hovering = $0 }

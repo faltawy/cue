@@ -88,12 +88,18 @@ private struct ThoughtRow: View {
   let thought: Thought
 
   var body: some View {
-    let title = thought.seconds.map { $0 < 1 ? "Thought for a moment" : "Thought for \(Int($0.rounded()))s" } ?? "Thinking"
+    let title =
+      thought.seconds.map {
+        $0 < 1
+          ? "Thought for a moment" : "Thought for \(Duration.seconds($0.rounded()).formatted(.units(allowed: [.minutes, .seconds], width: .narrow)))"
+      } ?? "Thinking"
     let state = thought.seconds == nil ? Step.State.running : .done
     if thought.text.isEmpty {
       TraceRow(title: title, symbol: "lightbulb", state: state)
     } else {
-      TraceRow(title: title, symbol: "lightbulb", state: state, opens: state == .running) { MarkdownText(thought.text, keepsLines: true) }
+      TraceRow(title: title, symbol: "lightbulb", state: state, opens: state == .running) {
+        MarkdownText(thought.text, keepsLines: true).opacity(0.75)
+      }
     }
   }
 }
@@ -109,7 +115,7 @@ private struct StepRow: View {
     } else {
       TraceRow(title: step.title, symbol: step.symbol, state: step.state, opens: step.state == .running && !inside.isEmpty) {
         ForEach(inside) { TraceRow(title: $0.title, symbol: $0.symbol, state: $0.state) }
-        if inside.isEmpty, let input = step.input { Text(input).textSelection(.enabled).direction(of: input) }
+        if inside.isEmpty, let input = step.input { Text(input).lineLimit(8).textSelection(.enabled).direction(of: input) }
         if let output = step.output { Output(text: output) }
       }
     }
@@ -230,7 +236,7 @@ struct ChatScroller<Content: View>: View {
             withAnimation(.easeOut(duration: 0.18)) { place.scrollTo(edge: .bottom) }
           } label: {
             Image(systemName: "arrow.down").font(.system(size: 11, weight: .medium)).foregroundStyle(Color.foreground).frame(width: 28, height: 28)
-              .background(Color.background, in: .circle).overlay { Circle().strokeBorder(Color.border) }.shadow(
+              .background(Color.popover, in: .circle).overlay { Circle().strokeBorder(Color.border) }.shadow(
                 color: .black.opacity(0.08), radius: 4, y: 1)
           }
           .buttonStyle(.bare).help("Go to the end").accessibilityLabel("Go to the end").padding(.bottom, 12).transition(.opacity)

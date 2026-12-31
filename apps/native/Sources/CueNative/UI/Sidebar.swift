@@ -109,7 +109,7 @@ struct Sidebar: View {
         .frame(maxWidth: .infinity, alignment: .leading).padding(.horizontal, 10).padding(.vertical, 6)
         .sidebarRow(selected: selected, hovering: hovering)
       }
-      .buttonStyle(.bare).onHover { hovering = $0 }.hoverCard { MeetingCard(meeting: meeting) }
+      .buttonStyle(.bare).onHover { hovering = $0 }.hoverCard { MeetingCard(meeting: meeting, live: live) }
     }
 
     private var subtitle: String {

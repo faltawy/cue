@@ -75,21 +75,29 @@ struct Composer: View {
       if !app.dictation.words.isEmpty {
         Text(app.dictation.words).font(.ui).foregroundStyle(Color.mutedForeground).padding(.horizontal, 8).direction(of: app.dictation.words)
       }
-      HStack(spacing: 2) {
-        MenuButton("Add to your question", "plus", items: additions)
-        if settings.assistant == .claude { FolderMenu(app: app, meeting: meeting) }
-        ModelMenu(app: app)
-        Spacer(minLength: 4)
-        if !live { microphone }
-        if coach.answering, blank {
-          round("stop.fill", "Stop (Esc)") { coach.interrupt() }.keyboardShortcut(.cancelAction)
-        } else {
-          round("arrow.up", "Send (⏎)", action: submit).disabled(blank).opacity(blank ? 0.35 : 1)
-        }
+      ViewThatFits(in: .horizontal) {
+        controls(namesFolder: true)
+        controls(namesFolder: false)
       }
     }
     .padding(6).background(Color.card, in: .rect(cornerRadius: Radius.xl2)).outline(typing ? .input : .border, Radius.xl2)
     .contentShape(.rect).pointerStyle(.horizontalText).onTapGesture { typing = true }
+  }
+
+  /// In a narrow panel the folder is only its icon.
+  private func controls(namesFolder: Bool) -> some View {
+    HStack(spacing: 2) {
+      MenuButton("Add to your question", "plus", items: additions)
+      if settings.assistant == .claude { FolderMenu(app: app, meeting: meeting, named: namesFolder) }
+      ModelMenu(app: app)
+      Spacer(minLength: 4)
+      if !live { microphone }
+      if coach.answering, blank {
+        round("stop.fill", "Stop (Esc)") { coach.interrupt() }.keyboardShortcut(.cancelAction)
+      } else {
+        round("arrow.up", "Send (⏎)", action: submit).disabled(blank).opacity(blank ? 0.35 : 1)
+      }
+    }
   }
 
   private var chips: some View {
@@ -383,6 +391,7 @@ private struct AttachmentChip: View {
 private struct FolderMenu: View {
   let app: AppModel
   let meeting: Meeting
+  let named: Bool
 
   private var folder: URL? { app.settings.folder(for: meeting.project) }
   private var missing: URL? { if case .folder(let url) = meeting.project, folder == nil { url } else { nil } }
@@ -391,7 +400,9 @@ private struct FolderMenu: View {
     MenuButton(help: folder.map { "The coach can read \($0.shortPath)" } ?? "Choose a folder the coach can read", style: .cue(.ghost), items: items) {
       HStack(spacing: 5) {
         Image(systemName: missing == nil ? "folder" : "questionmark.folder").font(.system(size: 11))
-        Text((folder ?? missing)?.lastPathComponent ?? "Folder").font(.label).lineLimit(1).truncationMode(.middle).frame(maxWidth: 96).fixedSize()
+        if named {
+          Text((folder ?? missing)?.lastPathComponent ?? "Folder").font(.label).lineLimit(1).truncationMode(.middle).frame(maxWidth: 96).fixedSize()
+        }
         Image(systemName: "chevron.down").font(.system(size: 8, weight: .semibold))
       }
     }
