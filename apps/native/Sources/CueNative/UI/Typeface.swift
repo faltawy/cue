@@ -38,7 +38,7 @@ extension Font {
   static let uiMedium = cue(13, .medium)
   static let strong = cue(13.5, .semibold)
   static let reading = cue(14)
-  static let asking = cue(15)
+  static let asking = cue(14)
   static let title_ = cue(15, .semibold)
   static let pageTitle = cue(20, .semibold)
 }

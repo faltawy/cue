@@ -80,8 +80,8 @@ struct CallEnded: View {
 
 extension View {
   /// The one card of a floating window, drawn where its place says.
-  func card(at place: FloatingPlace, shadow: Double = 14, solid: Double = 0.85) -> some View {
-    frame(width: place.card.width, height: place.card.height, alignment: place.alignment).glass(shadow: shadow, solid: solid)
+  func card(at place: FloatingPlace, alignment: Alignment, shadow: Double = 14, solid: Double = 0.85) -> some View {
+    frame(width: place.card.width, height: place.card.height, alignment: alignment).glass(shadow: shadow, solid: solid)
       .offset(x: place.card.minX, y: place.card.minY)
       .padding([.leading, .top], FloatingPlace.reach)
       .frame(width: 2 * FloatingPlace.reach, height: 2 * FloatingPlace.reach, alignment: .topLeading)
@@ -105,8 +105,6 @@ final class FloatingPlace {
   @ObservationIgnored var handle = CGSize.zero
   /// Off the point, where the screen ends before the card would.
   @ObservationIgnored fileprivate var fitted: (CGSize) -> CGRect = { CGRect(origin: CGPoint(x: -$0.width, y: 0), size: $0) }
-  /// What stays where it is in the card while that grows.
-  fileprivate(set) var alignment = Alignment.topTrailing
   @ObservationIgnored var makeRoom: (CGRect) -> Void = { _ in }
 
   /// From the corner to the left and down, or as far off it as the screen needs.
@@ -252,6 +250,7 @@ final class FloatingWindow {
     panel.backgroundColor = .clear
     panel.isOpaque = false
     panel.hasShadow = false
+    panel.animationBehavior = .none
     panel.isMovableByWindowBackground = mode == .window
     let view = NSHostingView(rootView: FloatingView(app: app, mode: mode, place: place, demo: demo, demoCall: demoCall))
     view.sizingOptions = []
@@ -268,7 +267,6 @@ final class FloatingWindow {
       guard let self else { return .zero }
       return mode == .window ? FloatingPlace.fit(size, to: point, in: screen) : FloatingPlace.hang(size, from: point, in: screen)
     }
-    alignCard()
     place.makeRoom = { [weak self] in self?.makeRoom($0) }
     moves = NotificationCenter.default.addObserver(forName: NSWindow.didMoveNotification, object: panel, queue: .main) { [weak self] _ in
       MainActor.assumeIsolated { if NSEvent.pressedMouseButtons != 0 { self?.moved() } }
@@ -340,7 +338,6 @@ final class FloatingWindow {
   private func land() {
     guard mode == .seamless else { return }
     take(FloatingPlace.top(FloatingPlace.side(of: point, in: screen), of: screen))
-    alignCard()
     place.move(to: place.goal.size)
     dropped()
   }
@@ -354,15 +351,5 @@ final class FloatingWindow {
     place.card = place.card.offsetBy(dx: x, dy: y)
     place.room = place.room.offsetBy(dx: x, dy: y)
     makeRoom(place.room)
-  }
-
-  private func alignCard() {
-    guard mode == .seamless else { return }
-    place.alignment =
-      switch FloatingPlace.side(of: point, in: screen) {
-      case .left: .topLeading
-      case .middle: .top
-      case .right: .topTrailing
-      }
   }
 }
