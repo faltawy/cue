@@ -1,0 +1,12 @@
+#!/bin/sh
+# Builds the TinyASR library that Cue links, from a fixed version of its source. Needs Rust.
+set -e
+cd "$(dirname "$0")/.."
+version=c2e03f26442ab2e4b9e14c3919a85eede2f86d84
+source=$(mktemp -d)
+trap 'rm -rf "$source"' EXIT
+git -C "$source" init -q
+git -C "$source" fetch -q --depth 1 https://github.com/dkaraush/tinyasr "$version"
+git -C "$source" checkout -q FETCH_HEAD
+MACOSX_DEPLOYMENT_TARGET=26.0 cargo build --release --features c-api --manifest-path "$source/Cargo.toml" --target-dir "$source/target"
+cp "$source/target/release/libtinyasr.a" "$source/include/tinyasr.h" Vendor/TinyASR/

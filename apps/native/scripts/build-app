@@ -1,0 +1,16 @@
+#!/bin/sh
+# Builds "build/Cue Native.app". Signing with the same certificate every time keeps the permissions macOS granted.
+set -e
+cd "$(dirname "$0")/.."
+unset SDKROOT
+identity=${CUE_SIGNING_IDENTITY:-$(git config cue.signingIdentity || true)}
+[ -n "$identity" ] || { echo "Choose a certificate: git config cue.signingIdentity <name>" >&2; exit 1; }
+swift build -c release --product CueNative
+app="build/Cue Native.app"
+rm -rf "$app"
+mkdir -p "$app/Contents/MacOS" "$app/Contents/Resources"
+cp -R Resources/ "$app/Contents/Resources/"
+cp "$(swift build -c release --show-bin-path)/CueNative" "$app/Contents/MacOS/CueNative"
+cp Info.plist "$app/Contents/Info.plist"
+codesign --force --options runtime --entitlements Cue.entitlements --sign "$identity" "$app"
+du -sh "$app"

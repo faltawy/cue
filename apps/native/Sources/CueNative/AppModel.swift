@@ -1,0 +1,277 @@
+import AppKit
+import Observation
+
+@MainActor @Observable
+final class AppModel {
+  let library: Library
+  let settings: Settings
+  let recorder = Recorder()
+  let player = Player()
+  let dictation = Dictation()
+  var showsCoach = true
+  /// Something that isn't about one meeting.
+  var notice: String?
+  /// The settings take the window while this is set.
+  var settingsPage: SettingsView.Page?
+  var capsuleOpen = false
+  /// The suggestion the small window shows, until it is too old to use.
+  var freshNudge: UUID?
+  @ObservationIgnored var openMain: (() -> Void)?
+  /// The moment the open meeting's transcript should show.
+  var jump: TimeInterval?
+  @ObservationIgnored private var detector = CallDetector()
+  private(set) var callOffer: String?
+  private(set) var callEnded = false
+  /// The next meeting in the calendar.
+  var next: Event?
+  @ObservationIgnored private let calendar = CalendarEvents()
+  @ObservationIgnored lazy var notifier = Notifier { [weak self] in self?.open($0) }
+  private var coaches: [String: Coach] = [:]
+  /// Just moved to the Trash, and where it is there.
+  private(set) var deleted: (meeting: Meeting, place: URL)?
+  @ObservationIgnored private lazy var tools = CoachTools { [weak self] in try await self?.use(tool: $1, in: $0, $2) ?? "" }
+
+  init(library: Library, settings: Settings? = nil) {
+    let settings = settings ?? Settings()
+    (self.library, self.settings) = (library, settings)
+    recorder.onLine = { [weak self] line in
+      guard let self, settings.nudges, let meeting = recorder.meeting else { return }
+      Task {
+        guard let nudge = await self.coach(for: meeting).heard(line) else { return }
+        self.freshNudge = nudge.id
+        try? await Task.sleep(for: .seconds(90))
+        if self.freshNudge == nudge.id { self.freshNudge = nil }
+      }
+    }
+  }
+
+  func coach(for meeting: Meeting) -> Coach {
+    if let coach = coaches[meeting.id] { return coach }
+    let setup = CoachSetup(
+      make: { [settings] in settings.makeAssistant($0, effort: $1, toolbox: $2) },
+      toolbox: { [settings, weak self] in
+        guard var toolbox = settings.toolbox(for: meeting.project) else { return nil }
+        do { if let own = try await self?.tools.server(for: meeting.id) { toolbox.servers.append(own) } } catch {
+          NSLog("the coach's own tools are off: \(error)")
+        }
+        return toolbox
+      },
+      // During the call answers must be quick; before and after, they can be thought through.
+      effort: { [settings, weak self] in settings.effort ?? (self?.isRecording(meeting) == true ? .low : .medium) })
+    let coach = Coach(for: meeting, setup: setup)
+    coaches[meeting.id] = coach
+    return coach
+  }
+
+  func openSettings(_ page: SettingsView.Page) {
+    settingsPage = page
+    openMain?()
+  }
+
+  /// The next question uses what was changed.
+  func closeSettings() {
+    guard settingsPage != nil else { return }
+    (settingsPage, notice) = (nil, nil)
+    coachChanged()
+  }
+
+  /// Shows the moment a coach's card points at, like 12:05.
+  func show(_ time: String, in meeting: Meeting) {
+    guard let seconds = Line.seconds(time) else { return }
+    closeSettings()
+    library.selected = meeting
+    jump = seconds
+    openMain?()
+  }
+
+  func isRecording(_ meeting: Meeting) -> Bool { recorder.meeting?.id == meeting.id }
+
+  /// Records into the open note when nothing was recorded in it yet, else into a new one. False when it couldn't start.
+  @discardableResult
+  func record() async -> Bool {
+    guard recorder.state == .idle else { return true }
+    notice = nil
+    await dictation.finish()
+    dismissCall()
+    guard var setup = await speechSetup() else { return false }
+    let meeting = library.selected.flatMap { $0.isEmpty ? $0 : nil } ?? library.add()
+    if settings.usesCalendar, meeting.event == nil { meeting.event = Event.current(in: calendar.today(), at: .now) }
+    if meeting.title.isEmpty, let event = meeting.event { meeting.title = event.title }
+    setup.terms += meeting.event?.people ?? []
+    player.pause()
+    do {
+      try await recorder.start(meeting, with: settings.speech, setup)
+      coach(for: meeting).warmUp()
+      return true
+    } catch {
+      meeting.problem = error.localizedDescription
+      return false
+    }
+  }
+
+  /// Opens the settings instead when transcription isn't ready.
+  private func speechSetup() async -> SpeechSetup? {
+    let setup = settings.speechSetup
+    if let local = settings.speech.local {
+      if await local.isReady(setup.language) { return setup }
+      notice = "Download \(LocalLanguage.name(of: setup.language)) first, so this Mac can write down what is said."
+    } else {
+      if !setup.key.isEmpty { return setup }
+      notice = "Add your \(settings.speech.name) key first, or choose TinyASR, which needs none."
+    }
+    openSettings(.transcription)
+    return nil
+  }
+
+  func dictate(_ write: @escaping (String) -> Void) async {
+    guard recorder.state == .idle, let setup = await speechSetup() else { return }
+    player.pause()
+    do { try await dictation.start(with: settings.speech, setup, write: write) } catch { notice = "Dictation stopped: \(error.localizedDescription)" }
+  }
+
+  /// Another folder for one meeting's coach.
+  func use(_ project: Project, in meeting: Meeting) {
+    guard meeting.project != project else { return }
+    meeting.project = project
+    coach(for: meeting).settingsChanged()
+  }
+
+  /// Folders used lately, for choosing one again.
+  var recentFolders: [URL] {
+    var seen = Set([settings.folder].compactMap(\.self))
+    return library.meetings.compactMap { if case .folder(let url) = $0.project { url } else { nil } }.filter { seen.insert($0).inserted }
+  }
+
+  /// A change made beside the question, such as another model.
+  func coachChanged() { coaches.values.forEach { $0.settingsChanged() } }
+
+  func stop() async {
+    guard let meeting = recorder.meeting else { return }
+    await recorder.stop()
+    (capsuleOpen, freshNudge) = (false, nil)
+    if library.selected?.id == meeting.id { player.load(meeting) }
+    coach(for: meeting).settingsChanged()
+    Task {
+      await summarize(meeting)
+      if settings.notifies, !meeting.summary.isEmpty, !NSApp.isActive { notifier.summaryReady(meeting.id, title: meeting.title) }
+    }
+    if Talk(meeting.transcript.lines, name: meeting.name) != nil { Task { await coach(for: meeting).review() } }
+  }
+
+  func summarize(_ meeting: Meeting) async {
+    await meeting.summarize(with: settings.makeAssistant(Prompts.summary, effort: .medium))
+    if settings.inSpotlight { Spotlight.add([meeting]) }
+  }
+
+  func delete(_ meeting: Meeting) {
+    guard !isRecording(meeting) else { return }
+    player.pause()
+    coaches.removeValue(forKey: meeting.id)?.reset()
+    Spotlight.remove(meeting.id)
+    do {
+      guard let place = try library.delete(meeting) else { return }
+      deleted = (meeting, place)
+      Task {
+        try? await Task.sleep(for: .seconds(10))
+        if deleted?.meeting.id == meeting.id { deleted = nil }
+      }
+    } catch { notice = "Couldn't delete it: \(error.localizedDescription)" }
+  }
+
+  func undoDelete() {
+    guard let (meeting, place) = deleted else { return }
+    deleted = nil
+    do {
+      try library.restore(meeting, from: place)
+      if settings.inSpotlight { Spotlight.add([meeting]) }
+    } catch { notice = "Couldn't put it back; it is still in the Trash. \(error.localizedDescription)" }
+  }
+
+  func importFromCue() {
+    do {
+      let count = try library.importFromCue()
+      notice = count == 0 ? "Everything in Cue is already here." : "Imported \(count) meetings from Cue."
+    } catch {
+      notice = error.localizedDescription
+    }
+  }
+
+  // MARK: The Mac
+
+  /// From Spotlight or a notification.
+  func open(_ id: String) {
+    guard let meeting = library.meetings.first(where: { $0.id == id }) else { return }
+    closeSettings()
+    library.selected = meeting
+    openMain?()
+  }
+
+  /// A note for a meeting in the calendar, to prepare in and record into.
+  func open(_ event: Event) {
+    let meeting = library.meetings.first { $0.event == event } ?? library.add(title: event.title, at: event.start)
+    meeting.event = event
+    open(meeting.id)
+  }
+
+  func useCalendar(_ on: Bool) async {
+    do { settings.usesCalendar = on ? try await calendar.ask() : false } catch {
+      notice = "Couldn't open the calendar: \(error.localizedDescription)"
+    }
+    if on, !settings.usesCalendar { notice = "Allow Cue in System Settings → Privacy & Security → Calendars." }
+    lookAhead()
+  }
+
+  func notify(_ on: Bool) async {
+    do { settings.notifies = on ? try await notifier.ask() : false } catch {
+      notice = "Couldn't turn on notifications: \(error.localizedDescription)"
+    }
+    if on, !settings.notifies { notice = "Allow Cue in System Settings → Notifications." }
+  }
+
+  func showInSpotlight(_ on: Bool) {
+    settings.inSpotlight = on
+    if on { Spotlight.add(library.meetings) } else { Spotlight.removeAll() }
+  }
+
+  func watchCalendar() {
+    Task {
+      while true {
+        lookAhead()
+        try? await Task.sleep(for: .seconds(60))
+      }
+    }
+  }
+
+  private func lookAhead() {
+    let new = settings.usesCalendar ? Event.next(in: calendar.today(), at: .now) : nil
+    if next != new { next = new }
+  }
+
+  // MARK: Calls
+
+  func watchCalls() {
+    Task {
+      while true {
+        if settings.offersCalls {
+          // Asking the audio system can take a moment.
+          let apps = await Task.detached { CallApps.onMicrophone() }.value
+          detector.update(apps, recording: recorder.state != .idle, at: .now)
+          showCalls()
+        } else {
+          dismissCall()
+        }
+        try? await Task.sleep(for: .seconds(2))
+      }
+    }
+  }
+
+  func dismissCall() {
+    detector.dismiss()
+    showCalls()
+  }
+
+  private func showCalls() {
+    if callOffer != detector.offer { callOffer = detector.offer }
+    if callEnded != detector.ended { callEnded = detector.ended }
+  }
+}

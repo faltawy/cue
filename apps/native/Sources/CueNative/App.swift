@@ -1,0 +1,167 @@
+import AppKit
+import Carbon.HIToolbox
+import SwiftUI
+
+@main @MainActor
+enum CueNative {
+  private static let delegate = AppDelegate()  // NSApplication doesn't retain it.
+
+  static func main() {
+    // Not an async main: the app would then run inside one main-actor job, and no other could ever start.
+    if ["transcribe", "ask", "summarize", "watch", "coach", "import"].contains(CommandLine.arguments.dropFirst().first) {
+      Task {
+        await CommandLineTools.run(Array(CommandLine.arguments.dropFirst()))
+        exit(0)
+      }
+      dispatchMain()
+    }
+    Typeface.register()
+    NSApplication.shared.delegate = delegate
+    NSApplication.shared.setActivationPolicy(.regular)
+    NSApplication.shared.mainMenu = menu()
+    NSApplication.shared.run()
+  }
+
+  private static func menu() -> NSMenu {
+    func submenu(_ title: String, _ items: [(String, Selector, String)]) -> NSMenuItem {
+      let item = NSMenuItem()
+      item.submenu = NSMenu(title: title)
+      for (name, action, key) in items { item.submenu?.addItem(withTitle: name, action: action, keyEquivalent: key) }
+      return item
+    }
+    let bar = NSMenu()
+    bar.items = [
+      submenu(
+        "Cue",
+        [
+          ("Settings…", #selector(AppDelegate.openSettings), ","), ("Hide Cue", #selector(NSApplication.hide), "h"),
+          ("Quit Cue", #selector(NSApplication.terminate), "q"),
+        ]),
+      submenu(
+        "Edit",
+        [
+          ("Undo", Selector(("undo:")), "z"), ("Redo", Selector(("redo:")), "Z"), ("Cut", #selector(NSText.cut), "x"),
+          ("Copy", #selector(NSText.copy(_:)), "c"), ("Paste", #selector(NSText.paste), "v"), ("Select All", #selector(NSText.selectAll), "a"),
+        ]),
+      submenu("Window", [("Close", #selector(NSWindow.performClose), "w"), ("Minimize", #selector(NSWindow.performMiniaturize), "m")]),
+    ]
+    return bar
+  }
+}
+
+@MainActor
+final class AppDelegate: NSObject, NSApplicationDelegate {
+  private lazy var app = AppModel(library: isDemo ? Demo.library() : Library(root: Library.defaultRoot))
+  private let isDemo = CommandLine.arguments.contains("demo")
+  private var window: NSWindow!
+  private var capsule: CapsuleWindow!
+  private var hotKey: HotKey?
+  private var menuBar: MenuBar?
+
+  func applicationDidFinishLaunching(_: Notification) {
+    if !isDemo, app.library.meetings.isEmpty, FileManager.default.fileExists(atPath: CueImport.source.appending(path: "app.db").path) {
+      app.importFromCue()
+    }
+
+    window = NSWindow(
+      contentRect: NSRect(x: 0, y: 0, width: 1180, height: 760), styleMask: [.titled, .closable, .miniaturizable, .resizable, .fullSizeContentView],
+      backing: .buffered, defer: false)
+    window.title = "Cue"
+    window.titleVisibility = .hidden
+    window.titlebarAppearsTransparent = true
+    window.isReleasedWhenClosed = false
+    // An empty toolbar makes the title bar as tall as the headers, which centres the window's buttons on them.
+    window.toolbar = NSToolbar()
+    window.toolbarStyle = .unified
+    window.titlebarSeparatorStyle = .none
+    window.minSize = NSSize(width: 900, height: 520)
+    let view = NSHostingView(rootView: MainView(app: app, tab: Demo.tab))
+    view.safeAreaRegions = []  // The headers line up with the window's buttons by themselves.
+    window.contentView = view
+    window.center()
+    if !isDemo { window.setFrameAutosaveName("main") }
+
+    app.openMain = { [weak self] in self?.showMain() }
+    if isDemo { Demo.show(app, in: window) }
+    if Demo.snapshot(of: window) { return }
+    if !isDemo {
+      app.settings.adoptFromCue()
+      capsule = CapsuleWindow(app: app)
+      menuBar = MenuBar(app: app)
+      _ = app.notifier  // A click on a notification can be what starts Cue.
+      app.watchCalls()
+      app.watchCalendar()
+      hotKey = HotKey(kVK_ANSI_K, cmdKey | shiftKey) { [weak self] in self?.summon() }
+    }
+    watchApp()
+    NotificationCenter.default.addObserver(forName: NSWindow.didBecomeKeyNotification, object: nil, queue: .main) { [weak self] note in
+      // Sheets and dialogs are windows of their own.
+      MainActor.assumeIsolated { if self?.app.recorder.state != .idle { (note.object as? NSWindow)?.sharingType = .none } }
+    }
+    showMain()
+    // Typing starts nowhere, instead of in the title, where the first key would replace it.
+    DispatchQueue.main.async { self.window.makeFirstResponder(nil) }
+  }
+
+  /// ⇧⌘K from any app: the coach.
+  private func summon() {
+    if app.recorder.meeting != nil, !NSApp.isActive {
+      app.capsuleOpen.toggle()
+    } else {
+      app.closeSettings()
+      app.showsCoach = true
+      showMain()
+    }
+  }
+
+  private func showMain() {
+    window.makeKeyAndOrderFront(nil)
+    NSApplication.shared.activate()
+  }
+
+  /// While recording, nothing Cue shows can be seen by people the screen is shared with. The small window is on top of
+  /// other apps during a call, and wherever the user is when it has something to ask.
+  private func watchApp() {
+    withObservationTracking(updateWindows) { Task { @MainActor in self.watchApp() } }
+  }
+
+  private func updateWindows() {
+    let recording = app.recorder.state != .idle
+    window?.sharingType = recording ? .none : .readOnly
+    let asks = recording ? app.callEnded : app.callOffer != nil
+    menuBar?.update()
+    capsule?.show(asks || recording && !NSApp.isActive)
+  }
+
+  func application(_: NSApplication, continue activity: NSUserActivity, restorationHandler _: @escaping ([any NSUserActivityRestoring]) -> Void)
+    -> Bool
+  {
+    guard let meeting = Spotlight.meeting(in: activity) else { return false }
+    app.open(meeting)
+    return true
+  }
+
+  @objc func openSettings() { app.openSettings(.general) }
+
+  func applicationDidResignActive(_: Notification) { updateWindows() }
+  func applicationDidBecomeActive(_: Notification) { updateWindows() }
+
+  func applicationShouldHandleReopen(_: NSApplication, hasVisibleWindows _: Bool) -> Bool {
+    showMain()
+    return true
+  }
+
+  /// Quitting mid-call still saves the last words.
+  func applicationShouldTerminate(_ application: NSApplication) -> NSApplication.TerminateReply {
+    guard app.recorder.state != .idle else {
+      app.library.saveAll()
+      return .terminateNow
+    }
+    Task {
+      await app.recorder.stop()
+      app.library.saveAll()
+      application.reply(toApplicationShouldTerminate: true)
+    }
+    return .terminateLater
+  }
+}
