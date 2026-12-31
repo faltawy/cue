@@ -104,7 +104,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
     }
     if !Demo.isOn {
       app.settings.adoptFromCue()
-      menuBar = MenuBar(app: app) { [weak self] in self?.floats ?? false }
+      menuBar = MenuBar(app: app, floats: { [weak self] in self?.floats ?? false }, openCoach: { [weak self] in self?.openCoach() })
       _ = app.notifier  // A click on a notification can be what starts Cue.
       app.watchCalls()
       app.watchCalendar()
@@ -122,12 +122,19 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
     DispatchQueue.main.async { self.window.makeFirstResponder(nil) }
   }
 
+  /// On top of whatever is in front, ready to type.
+  private func openCoach() {
+    app.float()
+    updateWindows()
+    floating?.takeKeyboard()
+  }
+
   /// ⇧⌘K from any app: the coach.
   private func summon() {
     if !inFront, app.recorder.meeting != nil || floats || floating?.shown == true {
-      if floats { app.capsuleOpen.toggle() } else { app.float() }
+      guard floats, app.capsuleOpen else { return openCoach() }
+      app.capsuleOpen = false
       updateWindows()
-      if app.capsuleOpen { floating?.takeKeyboard() }
     } else {
       app.closeSettings()
       app.showsCoach = true
