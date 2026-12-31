@@ -36,7 +36,7 @@ struct CoachView: View {
         }
         .id(meeting.id)
       }
-      Composer(app: app, meeting: meeting, live: live, next: lastAnswer?.next)
+      Composer(app: app, meeting: meeting, live: live, next: lastAnswer?.next, startsTyping: inCapsule)
     }
   }
 

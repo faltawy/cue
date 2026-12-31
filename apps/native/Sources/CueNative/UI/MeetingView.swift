@@ -22,7 +22,9 @@ struct MeetingView: View {
       header
       Segmented(options: [(.summary, "Summary"), (.notes, "Notes"), (.transcript, "Transcript")], selection: $tab)
         .frame(maxWidth: .infinity, alignment: .leading).padding(.horizontal, 16).padding(.top, 10)
-      if let problem = meeting.problem ?? app.notice ?? silence { Notice(text: problem).padding(.horizontal, 16).padding(.top, 10) }
+      if let problem = meeting.problem ?? app.notice ?? (live ? app.silence : nil) {
+        Notice(text: problem).padding(.horizontal, 16).padding(.top, 10)
+      }
       Group {
         switch tab {
         case .summary: summary
@@ -36,12 +38,6 @@ struct MeetingView: View {
     .onDisappear { app.player.pause() }
     .onChange(of: app.jump) { if app.jump != nil { tab = .transcript } }
     .onChange(of: live) { _, live in tab = live ? .transcript : .summary }
-  }
-
-  private var silence: String? {
-    live && app.recorder.themSilent
-      ? "No sound from the other side yet. If someone is talking, allow Cue in System Settings → Privacy & Security → Screen & System Audio Recording."
-      : nil
   }
 
   private var header: some View {

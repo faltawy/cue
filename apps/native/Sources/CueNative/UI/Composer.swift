@@ -7,6 +7,7 @@ struct Composer: View {
   let live: Bool
   /// What the last answer suggests asking next.
   let next: String?
+  var startsTyping = false
   @State private var draft = ""
   @State private var attachments: [Attachment] = []
   @State private var skills: [Skill] = []
@@ -48,6 +49,7 @@ struct Composer: View {
       guard let text = coach.draft else { return }
       (draft, typing, coach.draft) = (text, true, nil)
     }
+    .onAppear { if startsTyping { typing = true } }
     .onDisappear {
       if let pasting { NSEvent.removeMonitor(pasting) }
       pasting = nil

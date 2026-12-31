@@ -94,6 +94,13 @@ final class AppModel {
     openMain?()
   }
 
+  /// Why the other side of the call may be missing.
+  var silence: String? {
+    recorder.themSilent
+      ? "No sound from the other side yet. If someone is talking, allow Cue in System Settings → Privacy & Security → Screen & System Audio Recording."
+      : nil
+  }
+
   func isRecording(_ meeting: Meeting) -> Bool { recorder.meeting?.id == meeting.id }
 
   /// Records into the open note when nothing was recorded in it yet, else into a new one. False when it couldn't start.

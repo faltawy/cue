@@ -14,7 +14,7 @@ struct CapsuleView: View {
       if let meeting {
         if app.callEnded { ended.hairline(.bottom) }
         pill(meeting)
-        if app.capsuleOpen { open(meeting) } else if let nudge = nudge(in: meeting), let move = nudge.move { suggestion(nudge, move).hairline(.top) }
+        if app.capsuleOpen { open(meeting) } else { news(of: meeting) }
       } else if let call = demoCall ?? app.callOffer {
         offer(call)
       }
@@ -29,7 +29,22 @@ struct CapsuleView: View {
 
   private var width: CGFloat? {
     guard let meeting else { return 320 }
-    return app.capsuleOpen ? 380 : app.callEnded || nudge(in: meeting) != nil ? 320 : nil
+    return app.capsuleOpen ? 380 : app.callEnded || hasNews(meeting) ? 320 : nil
+  }
+
+  private func hasNews(_ meeting: Meeting) -> Bool {
+    meeting.problem != nil || !app.coach(for: meeting).approvals.isEmpty || nudge(in: meeting) != nil
+  }
+
+  /// What can't wait until the pill is opened.
+  @ViewBuilder private func news(of meeting: Meeting) -> some View {
+    let coach = app.coach(for: meeting)
+    if let problem = meeting.problem { Notice(text: problem).padding([.horizontal, .bottom], 10) }
+    if let approval = coach.approvals.first {
+      Confirmation(approval: approval) { coach.answer(approval, yes: $0) }.padding([.horizontal, .bottom], 10)
+    } else if let nudge = nudge(in: meeting), let move = nudge.move {
+      suggestion(nudge, move).hairline(.top)
+    }
   }
 
   private func offer(_ call: String) -> some View {
@@ -72,6 +87,9 @@ struct CapsuleView: View {
             Text(meeting.title.isEmpty ? "Recording" : meeting.title).font(.ui).foregroundStyle(Color.mutedForeground).lineLimit(1)
           }
           if width != nil { Spacer(minLength: 0) }
+          if !app.capsuleOpen, let silence = app.silence {
+            Image(systemName: "speaker.slash").font(.system(size: 11)).foregroundStyle(Color.mutedForeground).help(silence)
+          }
           Image(systemName: app.capsuleOpen ? "chevron.up" : "chevron.down").font(.system(size: 10, weight: .medium)).foregroundStyle(
             Color.mutedForeground)
         }
@@ -105,16 +123,20 @@ struct CapsuleView: View {
 
   private func open(_ meeting: Meeting) -> some View {
     VStack(spacing: 0) {
-      if let problem = meeting.problem { Notice(text: problem).padding(12) }
-      ScrollView {
-        VStack(alignment: .leading, spacing: 10) {
-          ForEach(meeting.transcript.all.suffix(12)) { LineView(line: $0, name: meeting.name(of: $0), live: false) }
-        }.padding(12)
+      if let problem = meeting.problem ?? app.silence { Notice(text: problem).padding(12) }
+      if meeting.transcript.all.isEmpty {
+        EmptyState(title: "Listening…", text: "Words appear here as people speak.").frame(height: 150)
+      } else {
+        ScrollView {
+          VStack(alignment: .leading, spacing: 10) {
+            ForEach(meeting.transcript.all.suffix(12)) { LineView(line: $0, name: meeting.name(of: $0), live: false) }
+          }.padding(12)
+        }
+        .defaultScrollAnchor(.bottom).frame(height: 150)
       }
-      .defaultScrollAnchor(.bottom).frame(height: 150)
       CoachView(app: app, meeting: meeting, live: true, inCapsule: true).frame(height: 400).hairline(.top)
     }
-    .hairline(.top)
+    .hairline(.top).onExitCommand { app.capsuleOpen = false }
   }
 }
 
@@ -128,6 +150,14 @@ final class CapsuleWindow {
     contentRect: NSRect(x: 0, y: 0, width: 320, height: 56), styleMask: [.borderless, .nonactivatingPanel], backing: .buffered, defer: false)
 
   private var shown = false
+  /// Once it is small again, the keyboard goes back to the app that had it.
+  var open = false {
+    didSet {
+      guard oldValue, !open, shown, panel.isKeyWindow else { return }
+      panel.orderOut(nil)
+      panel.orderFrontRegardless()
+    }
+  }
   var hides = true { didSet { panel.sharingType = hides ? .none : .readOnly } }
 
   init(app: AppModel) {
@@ -148,6 +178,9 @@ final class CapsuleWindow {
     if let screen = NSScreen.main?.visibleFrame { panel.setFrameTopLeftPoint(NSPoint(x: screen.maxX - 340, y: screen.maxY - 16)) }
     panel.setFrameAutosaveName("capsule")
   }
+
+  /// Typing goes here, without leaving the call's app.
+  func takeKeyboard() { panel.makeKey() }
 
   func show(_ visible: Bool) {
     guard visible != shown else { return }

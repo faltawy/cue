@@ -1,6 +1,6 @@
 import SwiftUI
 
-/// `CueNative demo [worst] [summary|notes|transcript|review|settings [appearance|transcription|coach|tools]|capsule [open]|offer|approval] [--light|--dark] [--theme <name>] [--snapshot <png>]`: made-up meetings, for working on the UI.
+/// `CueNative demo [worst] [summary|notes|transcript|review|settings [appearance|transcription|coach|tools]|capsule [open] [problem] [empty]|offer|approval] [--light|--dark] [--theme <name>] [--snapshot <png>]`: made-up meetings, for working on the UI.
 @MainActor
 enum Demo {
   nonisolated static let isOn = CommandLine.arguments.contains("demo")
@@ -119,6 +119,8 @@ enum Demo {
     }
     guard words.contains("capsule") || words.contains("offer") else { return }
     app.capsuleOpen = words.contains("open")
+    if words.contains("problem") { app.library.meetings.first?.problem = "Transcription stopped: the connection was lost. The recording goes on." }
+    if words.contains("empty") { app.library.meetings.first?.transcript = Transcript() }
     let offers = words.contains("offer")
     let capsule = CapsuleView(app: app, demo: offers ? nil : app.library.meetings.first, demoCall: offers ? "com.apple.FaceTime" : nil)
     let view = NSHostingView(rootView: capsule.padding(20).background(Color.muted))

@@ -56,6 +56,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
   private var window: NSWindow!
   private var capsule: CapsuleWindow!
   private var hotKey: HotKey?
+  /// `NSApp.isActive` also says so while the small window has the keyboard and the call's app is in front.
+  private var inFront = false
   private var menuBar: MenuBar?
 
   func applicationDidFinishLaunching(_: Notification) {
@@ -108,8 +110,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
 
   /// ⇧⌘K from any app: the coach.
   private func summon() {
-    if app.recorder.meeting != nil, !NSApp.isActive {
+    if app.recorder.meeting != nil, !inFront {
       app.capsuleOpen.toggle()
+      if app.capsuleOpen { capsule.takeKeyboard() }
     } else {
       app.closeSettings()
       app.showsCoach = true
@@ -148,9 +151,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     let recording = app.recorder.state != .idle
     window?.sharingType = app.hides ? .none : .readOnly
     capsule?.hides = app.settings.hidden
+    capsule?.open = app.capsuleOpen
     let asks = recording ? app.callEnded : app.callOffer != nil
     menuBar?.update()
-    capsule?.show(asks || recording && !NSApp.isActive)
+    capsule?.show(asks || recording && !inFront)
   }
 
   func application(_: NSApplication, continue activity: NSUserActivity, restorationHandler _: @escaping ([any NSUserActivityRestoring]) -> Void)
@@ -163,8 +167,14 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
 
   @objc func openSettings() { app.openSettings(.general) }
 
-  func applicationDidResignActive(_: Notification) { updateWindows() }
-  func applicationDidBecomeActive(_: Notification) { updateWindows() }
+  func applicationDidResignActive(_: Notification) {
+    inFront = false
+    updateWindows()
+  }
+  func applicationDidBecomeActive(_: Notification) {
+    inFront = true
+    updateWindows()
+  }
 
   func applicationShouldHandleReopen(_: NSApplication, hasVisibleWindows _: Bool) -> Bool {
     showMain()
