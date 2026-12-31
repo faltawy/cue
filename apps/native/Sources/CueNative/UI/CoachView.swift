@@ -60,6 +60,7 @@ struct CoachView: View {
       if meeting.intent != .general { Text(meeting.intent.name).font(.label).foregroundStyle(Color.mutedForeground) }
       Spacer()
       if meeting.quiet, live { Button("Quiet") { meeting.quiet = false }.buttonStyle(.cue(.ghost)).help("Let the coach speak up again") }
+      if !inCapsule { IconButton("Open in a small window", "pip.enter") { app.float() } }
       MenuButton("Coach options", "ellipsis", items: options)
     }
     .padding(.leading, 8).frame(height: inCapsule ? 40 : 36).padding(.horizontal, 8).padding(.bottom, inCapsule ? 0 : 8).hairline(.bottom)

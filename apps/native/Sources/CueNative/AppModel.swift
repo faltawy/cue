@@ -15,6 +15,8 @@ final class AppModel {
   /// The settings take the window while this is set.
   var settingsPage: SettingsView.Page?
   var capsuleOpen = false
+  /// Whether the user wants the small window. Nil leaves it to Cue: there during a recording, while Cue isn't in front.
+  private(set) var floats: Bool?
   /// The suggestion the small window shows, until it is too old to use.
   var freshNudge: UUID?
   @ObservationIgnored var openMain: (() -> Void)?
@@ -101,6 +103,16 @@ final class AppModel {
       : nil
   }
 
+  /// The meeting the small window is about.
+  var floating: Meeting? { recorder.meeting ?? (floats == nil ? nil : library.selected) }
+
+  func float() {
+    if recorder.meeting == nil, library.selected == nil { library.selected = library.meetings.first ?? library.add() }
+    (floats, capsuleOpen) = (true, true)
+  }
+
+  func unfloat() { (floats, capsuleOpen) = (false, false) }
+
   func isRecording(_ meeting: Meeting) -> Bool { recorder.meeting?.id == meeting.id }
 
   /// Records into the open note when nothing was recorded in it yet, else into a new one. False when it couldn't start.
@@ -119,6 +131,8 @@ final class AppModel {
     do {
       try await recorder.start(meeting, with: settings.speech, setup)
       coach(for: meeting).warmUp()
+      // Hidden was for the last call.
+      if floats == false { floats = nil }
       return true
     } catch {
       meeting.problem = error.localizedDescription
@@ -166,7 +180,7 @@ final class AppModel {
   func stop() async {
     guard let meeting = recorder.meeting else { return }
     await recorder.stop()
-    (capsuleOpen, freshNudge) = (false, nil)
+    (floats, capsuleOpen, freshNudge) = (floats ?? false, false, nil)
     if library.selected?.id == meeting.id { player.load(meeting) }
     coach(for: meeting).settingsChanged()
     Task {

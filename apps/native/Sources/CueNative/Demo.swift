@@ -1,6 +1,6 @@
 import SwiftUI
 
-/// `CueNative demo [worst] [summary|notes|transcript|review|settings [appearance|transcription|coach|tools]|capsule [open] [problem] [empty]|offer|approval] [--light|--dark] [--theme <name>] [--snapshot <png>]`: made-up meetings, for working on the UI.
+/// `CueNative demo [worst] [summary|notes|transcript|review|settings [appearance|transcription|coach|tools]|capsule [open] [idle] [problem] [empty]|offer|approval] [--light|--dark] [--theme <name>] [--snapshot <png>]`: made-up meetings, for working on the UI.
 @MainActor
 enum Demo {
   nonisolated static let isOn = CommandLine.arguments.contains("demo")
@@ -135,6 +135,8 @@ enum Demo {
     }
   }
 
+  /// The small window without a recording.
+  static var isIdle: Bool { CommandLine.arguments.contains("idle") }
   private static var call: String? { CommandLine.arguments.contains("offer") ? "com.apple.FaceTime" : nil }
   private static func capsule(_ app: AppModel) -> Meeting? { call == nil ? app.library.meetings.first : nil }
 

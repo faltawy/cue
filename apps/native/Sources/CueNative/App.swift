@@ -43,7 +43,12 @@ enum CueNative {
           ("Undo", Selector(("undo:")), "z"), ("Redo", Selector(("redo:")), "Z"), ("Cut", #selector(NSText.cut), "x"),
           ("Copy", #selector(NSText.copy(_:)), "c"), ("Paste", #selector(NSText.paste), "v"), ("Select All", #selector(NSText.selectAll), "a"),
         ]),
-      submenu("Window", [("Close", #selector(NSWindow.performClose), "w"), ("Minimize", #selector(NSWindow.performMiniaturize), "m")]),
+      submenu(
+        "Window",
+        [
+          ("Show or Hide the Small Window", #selector(AppDelegate.toggleSmallWindow), ""), ("Close", #selector(NSWindow.performClose), "w"),
+          ("Minimize", #selector(NSWindow.performMiniaturize), "m"),
+        ]),
     ]
     return bar
   }
@@ -89,12 +94,15 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     if Demo.snapshot(of: window) { return }
     if Demo.isOn, let floating = Demo.floating(app) {
       capsule = floating
-      return capsule.show(true)
+      let open = app.capsuleOpen
+      app.float()
+      app.capsuleOpen = open
+      return watchApp()
     }
     if !Demo.isOn {
       app.settings.adoptFromCue()
       capsule = CapsuleWindow(app: app)
-      menuBar = MenuBar(app: app)
+      menuBar = MenuBar(app: app, capsule: capsule)
       _ = app.notifier  // A click on a notification can be what starts Cue.
       app.watchCalls()
       app.watchCalendar()
@@ -114,8 +122,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
 
   /// ⇧⌘K from any app: the coach.
   private func summon() {
-    if app.recorder.meeting != nil, !inFront {
-      app.capsuleOpen.toggle()
+    if !inFront, app.recorder.meeting != nil || capsule.shown {
+      if capsule.shown { app.capsuleOpen.toggle() } else { app.float() }
+      updateWindows()
       if app.capsuleOpen { capsule.takeKeyboard() }
     } else {
       app.closeSettings()
@@ -158,7 +167,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     capsule?.open = app.capsuleOpen
     let asks = recording ? app.callEnded : app.callOffer != nil
     menuBar?.update()
-    capsule?.show(asks || recording && !inFront)
+    capsule?.show(asks || (app.floats ?? (recording && !inFront)) && app.floating != nil)
   }
 
   func application(_: NSApplication, continue activity: NSUserActivity, restorationHandler _: @escaping ([any NSUserActivityRestoring]) -> Void)
@@ -168,6 +177,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     app.open(meeting)
     return true
   }
+
+  @objc func toggleSmallWindow() { capsule.shown ? app.unfloat() : app.float() }
 
   @objc func openSettings() { app.openSettings(.general) }
 

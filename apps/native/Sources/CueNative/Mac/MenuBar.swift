@@ -4,10 +4,11 @@ import AppKit
 @MainActor
 final class MenuBar: NSObject, NSMenuDelegate {
   private let app: AppModel
+  private let capsule: CapsuleWindow
   private let item = NSStatusBar.system.statusItem(withLength: NSStatusItem.variableLength)
 
-  init(app: AppModel) {
-    self.app = app
+  init(app: AppModel, capsule: CapsuleWindow) {
+    (self.app, self.capsule) = (app, capsule)
     super.init()
     item.button?.imagePosition = .imageLeading
     item.menu = NSMenu()
@@ -42,6 +43,11 @@ final class MenuBar: NSObject, NSMenuDelegate {
     }
     menu.addItem(.separator())
     add("Open Cue", to: menu) { [app] in app.openMain?() }
+    if capsule.shown {
+      add("Hide the Small Window", to: menu) { [app] in app.unfloat() }
+    } else {
+      add("Show the Small Window", to: menu) { [app] in app.float() }
+    }
     add("Settings…", to: menu) { [app] in app.openSettings(.general) }
     if case .ready(let version) = app.updates.state, app.updateWaits == nil {
       add("Restart to Update to \(version)", to: menu) { [app] in app.updates.restart() }
