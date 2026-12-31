@@ -41,7 +41,7 @@ private func events(_ service: any SpeechService, _ messages: [String]) throws -
 }
 
 @Test func directionFollowsTheFirstLetter() {
-  #expect(isRightToLeft("«جسر» with Jisr"))
+  #expect(isRightToLeft("«نور» with Noor"))
   #expect(!isRightToLeft("1. Ask: كم السعر؟"))
 }
 
