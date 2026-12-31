@@ -56,7 +56,7 @@ enum CueNative {
 }
 
 @MainActor
-final class AppDelegate: NSObject, NSApplicationDelegate {
+final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
   private lazy var app = AppModel(
     library: Demo.isOn ? (CommandLine.arguments.contains("worst") ? WorstCase.library() : Demo.library()) : Library(root: Library.defaultRoot))
   private var window: NSWindow!
@@ -83,6 +83,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     window.toolbarStyle = .unified
     window.titlebarSeparatorStyle = .none
     window.minSize = NSSize(width: 900, height: 520)
+    window.delegate = self
     let view = NSHostingView(rootView: MainView(app: app, tab: Demo.tab))
     view.safeAreaRegions = []  // The headers line up with the window's buttons by themselves.
     window.contentView = view
@@ -133,6 +134,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
       showMain()
     }
   }
+
+  /// In full screen the toolbar is a bar of its own, always there, over the top of the page.
+  func windowWillEnterFullScreen(_: Notification) { window.toolbar = nil }
+  func windowDidExitFullScreen(_: Notification) { window.toolbar = NSToolbar() }
 
   private func showMain() {
     window.makeKeyAndOrderFront(nil)
