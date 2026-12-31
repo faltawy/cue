@@ -62,7 +62,7 @@ struct SettingField: View {
         TextField(text: $text, prompt: hint, axis: .vertical) { EmptyView() }.lineLimit(lines).padding(.vertical, 6)
       }
     }
-    .focused($focused).modifier(FieldChrome(focused: focused))
+    .truncationMode(.tail).focused($focused).modifier(FieldChrome(focused: focused))
   }
 }
 

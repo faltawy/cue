@@ -161,7 +161,8 @@ struct Flow: Layout {
     var next = CGPoint.zero
     var lowest: CGFloat = 0
     return subviews.map { view in
-      let size = view.sizeThatFits(.unspecified)
+      var size = view.sizeThatFits(.unspecified)
+      if size.width > width { size = view.sizeThatFits(ProposedViewSize(width: width, height: nil)) }
       if next.x > 0, next.x + size.width > width { next = CGPoint(x: 0, y: lowest + spacing) }
       defer { (next.x, lowest) = (next.x + size.width + spacing, max(lowest, next.y + size.height)) }
       return CGRect(origin: next, size: size)

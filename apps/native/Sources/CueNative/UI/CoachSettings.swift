@@ -24,7 +24,7 @@ struct CoachSettings: View {
         }
       }
       SettingRow(
-        title: "\(settings.assistant.name) key",
+        title: settings.assistant == .custom ? "Key" : "\(settings.assistant.name) key",
         detail: settings.assistant == .custom
           ? "Leave it empty if the server doesn't need one."
           : "What you ask, with the transcript and notes, goes to \(settings.assistant.name). The key stays in your Keychain."

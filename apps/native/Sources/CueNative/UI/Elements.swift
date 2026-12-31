@@ -129,7 +129,8 @@ private struct StepRow: View {
         Text(text).font(.system(size: 11, design: .monospaced)).textSelection(.enabled).direction(of: text)
           .frame(maxWidth: .infinity, alignment: .leading).padding(10)
       }
-      .frame(maxHeight: 180).fixedSize(horizontal: false, vertical: true).background(Color.muted, in: .rect(cornerRadius: Radius.md))
+      .fadesWhereMoreIsBelow().frame(maxHeight: 180).fixedSize(horizontal: false, vertical: true).background(
+        Color.muted, in: .rect(cornerRadius: Radius.md))
     }
   }
 }
@@ -175,7 +176,7 @@ struct Confirmation: View {
               Text(approval.detail).font(.label).foregroundStyle(Color.mutedForeground).textSelection(.enabled).direction(of: approval.detail)
                 .frame(maxWidth: .infinity, alignment: .leading)
             }
-            .frame(maxHeight: 180).fixedSize(horizontal: false, vertical: true)
+            .fadesWhereMoreIsBelow().frame(maxHeight: 180).fixedSize(horizontal: false, vertical: true)
           }
         }
       }
@@ -274,6 +275,29 @@ private struct Shimmer: ViewModifier {
       }
     } else {
       content
+    }
+  }
+}
+
+extension View {
+  /// On a scroll view: its last line fades until the end is in view, so nobody takes the visible part for the whole.
+  func fadesWhereMoreIsBelow() -> some View { modifier(FadeBelow()) }
+}
+
+private struct FadeBelow: ViewModifier {
+  @State private var more = false
+
+  func body(content: Content) -> some View {
+    content.onScrollGeometryChange(for: Bool.self) {
+      $0.visibleRect.maxY < $0.contentSize.height - 1
+    } action: {
+      more = $1
+    }
+    .mask {
+      VStack(spacing: 0) {
+        Color.black
+        LinearGradient(colors: [.black, more ? .clear : .black], startPoint: .top, endPoint: .bottom).frame(height: 32)
+      }
     }
   }
 }

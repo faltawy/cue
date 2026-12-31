@@ -14,6 +14,9 @@ enum WorstCase {
   private static let link =
     "https://docs.northwind-industries.example.com/onboarding/2026/12/annual-plan-migration-checklist?version=final-v12&branch=riyadh"
 
+  /// What the coach asks to send.
+  static let details = "To: \(people.joined(separator: ", "))\nLink: \(link)\nBody: \(english)\n\(arabic)\n\(english)"
+
   static func library() -> Library {
     let library = Library(root: FileManager.default.temporaryDirectory.appending(path: "cue-worst-\(UUID().uuidString)"))
     func add(_ title: String, daysAgo: Double, minutes: Double, _ fill: (Meeting) -> Void = { _ in }) {

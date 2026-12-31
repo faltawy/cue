@@ -113,7 +113,8 @@ enum Demo {
     app.next = Event(title: "Design review", start: .now + 2_400, end: .now + 4_200, people: ["Sara", "Omar"])
     if words.contains("approval"), let meeting = app.library.selected {
       Task {
-        await app.coach(for: meeting).approve("Calendar: create event", "Start: 12 January, 10:00\nTitle: Kickoff with Noor Trading\nWith: Khaled")
+        let details = words.contains("worst") ? WorstCase.details : "Start: 12 January, 10:00\nTitle: Kickoff with Noor Trading\nWith: Khaled"
+        await app.coach(for: meeting).approve("Calendar: create event", details)
       }
     }
     guard words.contains("capsule") || words.contains("offer") else { return }
@@ -132,6 +133,8 @@ enum Demo {
     if words.contains("--dark") { NSApp.appearance = NSAppearance(named: .darkAqua) }
     guard let at = words.firstIndex(of: "--snapshot"), words.count > at + 1 else { return false }
     window.orderBack(nil)
+    // As in the app, where typing starts nowhere.
+    DispatchQueue.main.async { window.makeFirstResponder(nil) }
     DispatchQueue.main.asyncAfter(deadline: .now() + 1.5) {
       // The system's own capture, because the glass is drawn outside the app.
       let capture = try? Process.run(
