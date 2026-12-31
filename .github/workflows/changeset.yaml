@@ -24,7 +24,7 @@ jobs:
         env:
           BASE: ${{ github.event.pull_request.base.sha }}
         run: |
-          app=$(git diff --name-only "$BASE...HEAD" -- apps plugins crates)
+          app=$(git diff --name-only "$BASE...HEAD" -- apps plugins crates ':!apps/native')
           if [ -z "$app" ]; then
             echo "No app changes."
             exit 0

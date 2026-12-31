@@ -4,7 +4,11 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import test from "node:test";
 
-import { readReleaseNotes, writeDesktopNotes } from "./release-notes.mjs";
+import {
+  readNativeNotes,
+  readReleaseNotes,
+  writeDesktopNotes,
+} from "./release-notes.mjs";
 
 const CHANGELOG = `# @anlg/desktop
 
@@ -74,4 +78,16 @@ test("release notes come from the version's notes file and fail when it is missi
     () => readReleaseNotes(root, "v0.2.1"),
     /desktop\/0\.2\.1\.md is missing/,
   );
+});
+
+test("the native app's notes are its changelog section, and a version without one can't be released", () => {
+  const root = fixture();
+  mkdirSync(join(root, "apps/native"), { recursive: true });
+  writeFileSync(
+    join(root, "apps/native/CHANGELOG.md"),
+    "# Cue Native\n\n## 0.2.0\n\n- New\n\n## 0.1.0\n\n- First\n",
+  );
+
+  assert.equal(readNativeNotes(root, "native-v0.2.0"), "- New\n");
+  assert.throws(() => readNativeNotes(root, "native-v0.3.0"), /"## 0.3.0"/);
 });

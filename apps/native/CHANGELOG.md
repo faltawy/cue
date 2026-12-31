@@ -1,0 +1,19 @@
+# Cue Native
+
+What people notice in each version, newest first. A release takes its notes from here.
+
+## 0.1.0
+
+- Cue, rebuilt for the Mac: smaller, quicker to open, and at home with the rest of your apps.
+- Record a call, follow what is said as it is said, and get a summary with next steps when it ends.
+- A private coach listens along, answers your questions and speaks up when it matters. Give it a folder, skills, files, past meetings and your own tools.
+- Transcribe with the service you choose, or entirely on your Mac, where Cue notices by itself which of your languages is being spoken.
+- Write the transcript of a saved recording again.
+- Rest the pointer on a meeting in the list to see who was there and what it was about.
+- Pick a colour theme, light or dark, or paste your own.
+- Keep the coach on top of your other apps in a small window: put it anywhere, open or hide it whenever you like. It stays out of the screen you share.
+- Give the coach images and open them large.
+- See what the coach looked at and which pages it used, change a question, or ask for another answer.
+- Your meetings from Cue can be copied over. Cue itself keeps working next to it.
+- New versions install by themselves. The settings show what you have, what is new, and let you check.
+- Pick another app icon, or make one from your own picture.

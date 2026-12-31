@@ -5,6 +5,7 @@ import { fileURLToPath, pathToFileURL } from "node:url";
 import { normalizeVersion, setReleaseVersion } from "./release-version.mjs";
 
 const CHANGELOG = "apps/desktop/CHANGELOG.md";
+const NATIVE_CHANGELOG = "apps/native/CHANGELOG.md";
 const NOTES_DIR = "packages/changelog/content/desktop";
 
 export function notesPath(root, version) {
@@ -80,6 +81,21 @@ export function readReleaseNotes(root, tag) {
   return `${notes}\n`;
 }
 
+/** The native app keeps its notes by hand, in its own changelog. */
+export function readNativeNotes(root, tag) {
+  const version = normalizeVersion(String(tag ?? "").replace(/^native-/, ""));
+  const section = extractSection(
+    readFileSync(join(root, NATIVE_CHANGELOG), "utf8"),
+    version,
+  );
+  if (!section || !/^- \S/m.test(section)) {
+    throw new Error(
+      `${NATIVE_CHANGELOG} has no notes under "## ${version}". Write them before tagging native-v${version}.`,
+    );
+  }
+  return `${section.trim()}\n`;
+}
+
 if (
   process.argv[1] &&
   import.meta.url === pathToFileURL(resolve(process.argv[1])).href
@@ -91,9 +107,11 @@ if (
       console.log(syncReleaseVersion(root));
     } else if (command === "release") {
       process.stdout.write(readReleaseNotes(root, arg));
+    } else if (command === "native") {
+      process.stdout.write(readNativeNotes(root, arg));
     } else {
       throw new Error(
-        "usage: release-notes.mjs version | release-notes.mjs release <tag>",
+        "usage: release-notes.mjs version | release-notes.mjs release <tag> | release-notes.mjs native <tag>",
       );
     }
   } catch (error) {

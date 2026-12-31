@@ -2,15 +2,21 @@ name: Release
 
 on:
   push:
-    tags: ["v*"]
+    tags: ["v*", "native-v*"]
   workflow_dispatch:
     inputs:
-      tag:
-        description: Existing tag to build and release (e.g. v0.2.0)
+      app:
+        description: Which Cue to build
         required: true
+        type: choice
+        options: [desktop, native]
+        default: desktop
+      tag:
+        description: Existing tag to build and release (v0.2.0, or native-v0.2.0). The native app can be tried from a branch without one
+        required: false
         type: string
       runner:
-        description: macOS runner image (macos-15 has more capacity and builds with its Xcode 26)
+        description: macOS runner image for the desktop app (macos-15 has more capacity and builds with its Xcode 26)
         required: true
         type: choice
         options: [macos-15, macos-26]
@@ -29,18 +35,20 @@ permissions:
   contents: write
 
 env:
-  TAG: ${{ github.event_name == 'workflow_dispatch' && inputs.tag || github.ref_name }}
+  TAG: ${{ github.event_name == 'workflow_dispatch' && inputs.tag || github.event_name == 'push' && github.ref_name || '' }}
   RELEASES_REPO: faltawy/cue
 
 jobs:
   release:
+    if: github.event_name == 'workflow_dispatch' && inputs.app == 'desktop' || startsWith(github.ref, 'refs/tags/v')
     runs-on: ${{ github.event_name == 'workflow_dispatch' && inputs.runner || 'macos-15' }}
     timeout-minutes: 120
     defaults:
       run:
         shell: bash
     steps:
-      - name: Check the releases repo
+      - &check-release
+        name: Check the releases repo
         if: github.event_name != 'workflow_dispatch' || inputs.publish_release
         env:
           GH_TOKEN: ${{ github.token }}
@@ -75,7 +83,8 @@ jobs:
             exit 1
           fi
 
-      - name: Use Xcode 26
+      - &use-xcode
+        name: Use Xcode 26
         run: |
           major=$(xcodebuild -version | awk 'NR == 1 { split($2, version, "."); print version[1] }')
           if [ "$major" -lt 26 ]; then
@@ -104,7 +113,8 @@ jobs:
         working-directory: apps/coach
         run: bun run build:sidecar
 
-      - name: Import the signing certificate
+      - &import-certificate
+        name: Import the signing certificate
         env:
           APPLE_CERTIFICATE: ${{ secrets.APPLE_CERTIFICATE }}
           APPLE_CERTIFICATE_PASSWORD: ${{ secrets.APPLE_CERTIFICATE_PASSWORD }}
@@ -129,7 +139,8 @@ jobs:
           echo "APPLE_SIGNING_IDENTITY=$identity" >> "$GITHUB_ENV"
           echo "SIGNING_KEYCHAIN=$keychain" >> "$GITHUB_ENV"
 
-      - name: Enable notarization when Apple credentials exist
+      - &enable-notarization
+        name: Enable notarization when Apple credentials exist
         env:
           APPLE_ID: ${{ secrets.APPLE_ID }}
           APPLE_PASSWORD: ${{ secrets.APPLE_PASSWORD }}
@@ -234,7 +245,80 @@ jobs:
             exit 1
           fi
 
-      - name: Remove the signing keychain
+      - &remove-keychain
+        name: Remove the signing keychain
         if: always()
         run: |
           if [ -n "${SIGNING_KEYCHAIN:-}" ]; then security delete-keychain "$SIGNING_KEYCHAIN"; fi
+
+  native:
+    if: github.event_name == 'workflow_dispatch' && inputs.app == 'native' || startsWith(github.ref, 'refs/tags/native-v')
+    runs-on: macos-26
+    timeout-minutes: 45
+    defaults:
+      run:
+        shell: bash
+        working-directory: apps/native
+    steps:
+      - name: Check the tag
+        working-directory: .
+        run: |
+          if [[ "$TAG" =~ ^native-v[0-9]+\.[0-9]+\.[0-9]+(-[0-9A-Za-z.-]+)?$ ]]; then
+            echo "VERSION=${TAG#native-v}" >> "$GITHUB_ENV"
+          elif [ -z "$TAG" ] && [ "$PUBLISH" = false ]; then
+            echo "VERSION=0.0.0" >> "$GITHUB_ENV"
+          else
+            echo "::error::The native app is released from a tag like native-v0.2.0, not \"$TAG\"."
+            exit 1
+          fi
+        env:
+          PUBLISH: ${{ github.event_name != 'workflow_dispatch' || inputs.publish_release }}
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ env.TAG && format('refs/tags/{0}', env.TAG) || github.sha }}
+      - *check-release
+      - name: Read the release notes
+        if: env.TAG != ''
+        run: node ../../scripts/release-notes.mjs native "$TAG" > "$RUNNER_TEMP/notes.md"
+      - *use-xcode
+      - run: scripts/build-tinyasr
+      - run: swift test
+      - *import-certificate
+      - *enable-notarization
+      - name: Build Cue Native
+        run: CUE_SIGNING_IDENTITY="$APPLE_SIGNING_IDENTITY" CUE_VERSION="$VERSION" CUE_BUILD="$GITHUB_RUN_NUMBER" scripts/build-app
+      - run: scripts/package
+      - name: Verify the bundle
+        run: |
+          app="build/Cue Native.app"
+          codesign --verify --deep --strict --verbose=2 "$app"
+          codesign -dvv "$app" 2>&1 | grep -F "Authority=$APPLE_SIGNING_IDENTITY"
+          if otool -L "$app/Contents/MacOS/CueNative" | grep -E "/opt/homebrew|/usr/local"; then
+            echo "::error::The app links against libraries other Macs don't have."
+            exit 1
+          fi
+          test "$(/usr/libexec/PlistBuddy -c 'Print CFBundleShortVersionString' "$app/Contents/Info.plist")" = "$VERSION"
+          codesign --verify --strict --verbose=2 "build/Cue_Native_${VERSION}_aarch64.dmg"
+          hdiutil verify "build/Cue_Native_${VERSION}_aarch64.dmg"
+      - name: Notarize the DMG
+        if: env.NOTARIZE == 'true'
+        run: |
+          node ../../scripts/notarize-dmg.mjs "build/Cue_Native_${VERSION}_aarch64.dmg"
+          xcrun stapler staple "build/Cue_Native_${VERSION}_aarch64.dmg"
+      - uses: actions/upload-artifact@v4
+        if: github.event_name == 'workflow_dispatch' && !inputs.publish_release
+        with:
+          name: Cue Native
+          path: apps/native/build/Cue_Native_*
+          retention-days: 7
+      # Always a prerelease: the desktop app updates itself from the newest full release.
+      - name: Publish the release
+        if: github.event_name != 'workflow_dispatch' || inputs.publish_release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release create "$TAG" --repo "$RELEASES_REPO" --verify-tag --draft --prerelease --latest=false \
+            --title "Cue Native $VERSION" --notes-file "$RUNNER_TEMP/notes.md" build/Cue_Native_*
+          gh release edit "$TAG" --repo "$RELEASES_REPO" --draft=false --prerelease --latest=false
+          curl -fsSL -o /dev/null "https://github.com/$RELEASES_REPO/releases/download/$TAG/Cue_Native_${VERSION}_aarch64.zip"
+      - *remove-keychain

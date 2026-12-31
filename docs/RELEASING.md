@@ -53,6 +53,20 @@ gh release delete v0.2.0 -R faltawy/cue
 
 To build and verify an existing tag without changing its published release, run the workflow by hand with `publish_release: false`. This still builds and signs the app and reports the Rust compiler cache stats, but skips the release existence check and publishing.
 
+### Cue Native
+
+The Swift app in `apps/native` has versions and releases of its own, next to the desktop app's. It takes no changeset: write what people notice under a new `## <version>` in `apps/native/CHANGELOG.md`, with the same rules as a changeset, then:
+
+```sh
+git switch main && git pull
+git tag -a native-v0.1.0 -m "Cue Native 0.1.0"
+git push origin native-v0.1.0
+```
+
+The `native` job of the same workflow builds the TinyASR library, runs the tests, takes the version from the tag, signs with the same certificate, and publishes `Cue_Native_<version>_aarch64.dmg` with the `.zip` that installed copies update from. Its releases are always prereleases: the desktop app updates from the newest full release, and must never find this one there. A tag like `native-v0.2.0-beta.1` is published, but installed apps don't update to it.
+
+To try the build without publishing, from any branch and without a tag: Actions > Release > Run workflow, `app: native`, `publish_release: false`. The app is then attached to the run for a week.
+
 ## 4. Updates in the app
 
 Nothing to set up. Cue reads `https://github.com/faltawy/cue/releases/latest/download/latest.json` 30 seconds after launch and every 6 hours, and checks each download against the updater public key. Updates download in the background. "Restart to update" (in Settings > General > Updates or the tray) installs the update, but never while a recording is running or the coach is answering. Only the stable app (`com.hyprnote.stable`) updates. Dev builds show that updates are unavailable.

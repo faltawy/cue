@@ -1,0 +1,16 @@
+#!/bin/sh
+# Packs the built app: a disk image for installing it, and a zip that Cue updates itself from.
+set -e
+cd "$(dirname "$0")/.."
+app="build/Cue Native.app"
+name="build/Cue_Native_$(/usr/libexec/PlistBuddy -c "Print CFBundleShortVersionString" "$app/Contents/Info.plist")_aarch64"
+identity=${CUE_SIGNING_IDENTITY:-${APPLE_SIGNING_IDENTITY:-$(git config cue.signingIdentity || true)}}
+rm -f build/Cue_Native_*
+ditto -c -k --keepParent "$app" "$name.zip"
+folder=$(mktemp -d)
+trap 'rm -rf "$folder"' EXIT
+ditto "$app" "$folder/Cue Native.app"
+ln -s /Applications "$folder/Applications"
+hdiutil create -quiet -volname "Cue Native" -srcfolder "$folder" -format ULMO "$name.dmg"
+codesign --force --sign "$identity" "$name.dmg"
+du -h "$name".*

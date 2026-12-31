@@ -70,9 +70,25 @@ jobs:
       - if: always()
         run: sccache --show-stats
 
+  native:
+    runs-on: macos-26
+    defaults:
+      run:
+        working-directory: apps/native
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/cache@v4
+        id: tinyasr
+        with:
+          path: apps/native/Vendor/TinyASR/libtinyasr.a
+          key: tinyasr-${{ hashFiles('apps/native/scripts/build-tinyasr', 'rust-toolchain.toml') }}
+      - run: scripts/build-tinyasr
+        if: steps.tinyasr.outputs.cache-hit != 'true'
+      - run: swift test
+
   ci:
     if: always()
-    needs: [js, coach, macos]
+    needs: [js, coach, macos, native]
     runs-on: ubuntu-latest
     steps:
       - run: exit 1
