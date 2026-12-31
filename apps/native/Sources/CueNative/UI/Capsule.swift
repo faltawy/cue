@@ -6,30 +6,49 @@ struct CapsuleView: View {
   @Bindable var app: AppModel
   var demo: Meeting?
   var demoCall: String?
+  /// How large it wants to be. The window goes there, and what is in it stays where it will be.
+  var resize: (CGSize) -> Void = { _ in }
+  /// What is under the pill. It stays until the window has closed over it.
+  @State private var below: Below?
+
+  private enum Below { case coach, news }
 
   private var meeting: Meeting? { demo ?? app.recorder.meeting }
+  private var wanted: Below? { meeting.flatMap { app.capsuleOpen ? .coach : hasNews($0) ? .news : nil } }
+  private var width: CGFloat? { wanted == .coach ? 380 : wanted == .news || app.callEnded || meeting == nil ? 320 : nil }
 
   var body: some View {
-    VStack(alignment: .leading, spacing: 0) {
-      if let meeting {
-        if app.callEnded { ended.hairline(.bottom) }
-        pill(meeting)
-        if app.capsuleOpen { open(meeting) } else { news(of: meeting) }
-      } else if let call = demoCall ?? app.callOffer {
-        offer(call)
+    CapsuleLayout(width: width, opened: wanted != nil, resize: resize) {
+      VStack(spacing: 0) {
+        if let meeting {
+          if app.callEnded { ended.hairline(.bottom) }
+          pill(meeting)
+        } else if let call = demoCall ?? app.callOffer {
+          offer(call)
+        }
       }
+      Group {
+        if let meeting {
+          switch below {
+          case .coach: open(meeting).frame(width: 380)
+          case .news: news(of: meeting).frame(width: 320)
+          case nil: EmptyView()
+          }
+        }
+      }
+      .transition(.asymmetric(insertion: .opacity, removal: .identity)).opacity(wanted == nil ? 0 : 1)
+      .animation(.easeOut(duration: 0.16), value: wanted)
     }
-    .frame(width: width).fixedSize()
     .background(Color.sidebar.opacity(0.85)).background(Backdrop(material: .hudWindow)).clipShape(.rect(cornerRadius: Radius.xl2))
     .outline(.sidebarBorder, Radius.xl2)
     .tint(Color.foreground)
-    .motion(.layout, value: app.capsuleOpen).motion(.layout, value: app.freshNudge).motion(.layout, value: app.callEnded).motion(
-      .layout, value: meeting?.id)
-  }
-
-  private var width: CGFloat? {
-    guard let meeting else { return 320 }
-    return app.capsuleOpen ? 380 : app.callEnded || hasNews(meeting) ? 320 : nil
+    .task(id: wanted) {
+      if wanted == nil {
+        try? await Task.sleep(for: .seconds(CapsuleWindow.travel))
+        if Task.isCancelled { return }
+      }
+      withAnimation(.easeOut(duration: 0.16)) { below = wanted }
+    }
   }
 
   private func hasNews(_ meeting: Meeting) -> Bool {
@@ -85,15 +104,16 @@ struct CapsuleView: View {
           }
           if app.capsuleOpen {
             Text(meeting.title.isEmpty ? "Recording" : meeting.title).font(.ui).foregroundStyle(Color.mutedForeground).lineLimit(1)
+              .transition(.asymmetric(insertion: .opacity, removal: .identity))
           }
-          if width != nil { Spacer(minLength: 0) }
+          Spacer(minLength: 0)
           if !app.capsuleOpen, let silence = app.silence {
             Image(systemName: "speaker.slash").font(.system(size: 11)).foregroundStyle(Color.mutedForeground).help(silence)
           }
           Image(systemName: app.capsuleOpen ? "chevron.up" : "chevron.down").font(.system(size: 10, weight: .medium)).foregroundStyle(
             Color.mutedForeground)
         }
-        .foregroundStyle(Color.foreground).frame(height: 40).contentShape(.rect)
+        .foregroundStyle(Color.foreground).frame(height: 40).contentShape(.rect).animation(.easeOut(duration: 0.16), value: app.capsuleOpen)
       }
       .buttonStyle(.bare).help(app.capsuleOpen ? "Make it small" : "Show the transcript and the coach")
       IconButton("Stop recording", "stop.fill") { Task { await app.stop() } }.disabled(app.recorder.state != .live)
@@ -116,7 +136,7 @@ struct CapsuleView: View {
       Text(move.line).font(.reading).lineSpacing(4).foregroundStyle(Color.foreground).textSelection(.enabled).fixedSize(
         horizontal: false, vertical: true
       )
-      .direction(of: move.line)
+      .direction(of: move.line).padding(.trailing, 8)
     }
     .padding(.leading, 14).padding(.trailing, 6).padding(.top, 4).padding(.bottom, 12)
   }
@@ -140,6 +160,28 @@ struct CapsuleView: View {
   }
 }
 
+/// The pill, and what is under it at its full size against the right edge, whatever the window shows of it so far.
+private struct CapsuleLayout: Layout {
+  let width: CGFloat?
+  let opened: Bool
+  let resize: (CGSize) -> Void
+
+  func sizeThatFits(proposal: ProposedViewSize, subviews: Subviews, cache _: inout ()) -> CGSize {
+    let pill = subviews[0].sizeThatFits(ProposedViewSize(width: width, height: nil))
+    let below = opened ? subviews.dropFirst().map { $0.sizeThatFits(.unspecified).height }.reduce(0, +) : 0
+    let size = CGSize(width: width ?? pill.width, height: pill.height + below)
+    Task { @MainActor in resize(size) }
+    return proposal.replacingUnspecifiedDimensions(by: size)
+  }
+
+  func placeSubviews(in bounds: CGRect, proposal _: ProposedViewSize, subviews: Subviews, cache _: inout ()) {
+    let across = ProposedViewSize(width: bounds.width, height: nil)
+    subviews[0].place(at: bounds.origin, proposal: across)
+    let top = bounds.minY + subviews[0].sizeThatFits(across).height
+    for view in subviews.dropFirst() { view.place(at: CGPoint(x: bounds.maxX, y: top), anchor: .topTrailing, proposal: .unspecified) }
+  }
+}
+
 /// The capsule's window. It takes the size of what it shows, from its top right corner, and stays out of screen shares.
 @MainActor
 final class CapsuleWindow {
@@ -160,7 +202,13 @@ final class CapsuleWindow {
   }
   var hides = true { didSet { panel.sharingType = hides ? .none : .readOnly } }
 
-  init(app: AppModel) {
+  /// How long it takes to open or close.
+  static let travel = 0.2
+  /// Where the user put its top right corner. Opening near an edge of the screen moves it away only for as long as it is open.
+  private var corner = NSPoint.zero
+  private var size = CGSize.zero
+
+  init(app: AppModel, demo: Meeting? = nil, demoCall: String? = nil) {
     panel.title = "Cue"
     panel.level = .floating
     panel.collectionBehavior = [.canJoinAllSpaces, .fullScreenAuxiliary]
@@ -170,13 +218,21 @@ final class CapsuleWindow {
     panel.isOpaque = false
     panel.hasShadow = true
     panel.isMovableByWindowBackground = true
-    let view = NSHostingView(
-      rootView: CapsuleView(app: app).onGeometryChange(for: CGSize.self, of: \.size) { [weak self] in self?.fit($0) }
-        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topTrailing))
+    let view = NSHostingView(rootView: CapsuleView(app: app, demo: demo, demoCall: demoCall) { [weak self] in self?.fit($0) })
     view.sizingOptions = []
     panel.contentView = view
     if let screen = NSScreen.main?.visibleFrame { panel.setFrameTopLeftPoint(NSPoint(x: screen.maxX - 340, y: screen.maxY - 16)) }
-    panel.setFrameAutosaveName("capsule")
+    if demo == nil, demoCall == nil { panel.setFrameAutosaveName("capsule") }
+    corner = NSPoint(x: panel.frame.maxX, y: panel.frame.maxY)
+    NotificationCenter.default.addObserver(forName: NSWindow.didMoveNotification, object: panel, queue: .main) { [weak self] _ in
+      MainActor.assumeIsolated {
+        guard let self, NSEvent.pressedMouseButtons != 0 else { return }
+        self.corner = NSPoint(x: self.panel.frame.maxX, y: self.panel.frame.maxY)
+      }
+    }
+    NotificationCenter.default.addObserver(forName: NSWindow.didResizeNotification, object: panel, queue: .main) { [weak self] _ in
+      MainActor.assumeIsolated { self?.panel.invalidateShadow() }
+    }
   }
 
   /// Typing goes here, without leaving the call's app.
@@ -198,14 +254,19 @@ final class CapsuleWindow {
   }
 
   private func fit(_ size: CGSize) {
-    guard size.width > 0, size.height > 0 else { return }
-    var frame = NSRect(x: panel.frame.maxX - size.width, y: panel.frame.maxY - size.height, width: size.width, height: size.height)
-    // Opening near the bottom or the left edge pushes it back onto the screen.
+    guard size.width > 0, size.height > 0, size != self.size else { return }
+    let opens = size.height != self.size.height
+    self.size = size
+    var frame = NSRect(x: corner.x - size.width, y: corner.y - size.height, width: size.width, height: size.height)
     if let screen = (panel.screen ?? NSScreen.main)?.visibleFrame {
       frame.origin.x = min(max(frame.minX, screen.minX), screen.maxX - size.width)
       frame.origin.y = min(max(frame.minY, screen.minY), screen.maxY - size.height)
     }
-    panel.setFrame(frame, display: true)
-    panel.invalidateShadow()
+    NSAnimationContext.runAnimationGroup {
+      // Another digit in the time isn't worth a movement.
+      $0.duration = shown && opens && !NSWorkspace.shared.accessibilityDisplayShouldReduceMotion ? Self.travel : 0
+      $0.timingFunction = CAMediaTimingFunction(controlPoints: 0.25, 0.8, 0.25, 1)
+      panel.animator().setFrame(frame, display: true)
+    }
   }
 }

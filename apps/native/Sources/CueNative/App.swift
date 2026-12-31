@@ -87,6 +87,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     app.openMain = { [weak self] in self?.showMain() }
     if Demo.isOn { Demo.show(app, in: window) }
     if Demo.snapshot(of: window) { return }
+    if Demo.isOn, let floating = Demo.floating(app) {
+      capsule = floating
+      return capsule.show(true)
+    }
     if !Demo.isOn {
       app.settings.adoptFromCue()
       capsule = CapsuleWindow(app: app)

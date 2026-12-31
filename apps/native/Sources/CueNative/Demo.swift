@@ -121,12 +121,21 @@ enum Demo {
     app.capsuleOpen = words.contains("open")
     if words.contains("problem") { app.library.meetings.first?.problem = "Transcription stopped: the connection was lost. The recording goes on." }
     if words.contains("empty") { app.library.meetings.first?.transcript = Transcript() }
-    let offers = words.contains("offer")
-    let capsule = CapsuleView(app: app, demo: offers ? nil : app.library.meetings.first, demoCall: offers ? "com.apple.FaceTime" : nil)
+    guard words.contains("--snapshot") else { return }
+    let capsule = CapsuleView(app: app, demo: capsule(app), demoCall: call)
     let view = NSHostingView(rootView: capsule.padding(20).background(Color.muted))
     window.minSize = .zero
     window.contentView = view
     window.setContentSize(view.fittingSize)
+  }
+
+  private static var call: String? { CommandLine.arguments.contains("offer") ? "com.apple.FaceTime" : nil }
+  private static func capsule(_ app: AppModel) -> Meeting? { call == nil ? app.library.meetings.first : nil }
+
+  /// The small window as it floats during a call.
+  static func floating(_ app: AppModel) -> CapsuleWindow? {
+    guard CommandLine.arguments.contains("capsule") || call != nil else { return nil }
+    return CapsuleWindow(app: app, demo: capsule(app), demoCall: call)
   }
 
   static func snapshot(of window: NSWindow) -> Bool {
