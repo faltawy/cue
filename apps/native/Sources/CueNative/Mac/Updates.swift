@@ -69,18 +69,24 @@ final class Updates {
     }
   }
 
-  /// Puts the new version in this one's place and opens it once this one has quit.
-  func install() {
-    guard case .ready = state, let app else { return }
+  /// Puts the new version, if there is one, in this one's place, to be there the next time Cue is opened.
+  func replace() throws {
+    guard let app else { return }
+    _ = try FileManager.default.replaceItemAt(Bundle.main.bundleURL, withItemAt: app)
+    try? FileManager.default.removeItem(at: app.deletingLastPathComponent())
+    self.app = nil
+  }
+
+  /// Opens the new version once this one has quit.
+  func restart() {
+    guard case .ready = state else { return }
     do {
-      let place = Bundle.main.bundleURL
-      _ = try FileManager.default.replaceItemAt(place, withItemAt: app)
-      try? FileManager.default.removeItem(at: app.deletingLastPathComponent())
+      try replace()
       let opener = Process()
       opener.executableURL = URL(filePath: "/bin/sh")
       opener.arguments = [
         "-c", "while kill -0 \"$1\" 2>/dev/null; do sleep 0.2; done; exec open \"$2\"", "cue", String(ProcessInfo.processInfo.processIdentifier),
-        place.path,
+        Bundle.main.bundlePath,
       ]
       try opener.run()
       NSApp.terminate(nil)

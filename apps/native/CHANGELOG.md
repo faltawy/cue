@@ -11,5 +11,7 @@ What people notice in each version, newest first. A release takes its notes from
 - Write the transcript of a saved recording again.
 - Rest the pointer on a meeting in the list to see who was there and what it was about.
 - Pick a colour theme, light or dark, or paste your own.
+- Keep the coach on top of a call in a small window you can put anywhere, out of the screen you share.
+- Give the coach images and open them large.
 - See what the coach looked at and which pages it used, change a question, or ask for another answer.
 - Your meetings from Cue can be copied over. Cue itself keeps working next to it.

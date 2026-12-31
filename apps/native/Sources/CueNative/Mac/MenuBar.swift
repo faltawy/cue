@@ -44,7 +44,7 @@ final class MenuBar: NSObject, NSMenuDelegate {
     add("Open Cue", to: menu) { [app] in app.openMain?() }
     add("Settings…", to: menu) { [app] in app.openSettings(.general) }
     if case .ready(let version) = app.updates.state, app.updateWaits == nil {
-      add("Restart to Update to \(version)", to: menu) { [app] in app.updates.install() }
+      add("Restart to Update to \(version)", to: menu) { [app] in app.updates.restart() }
     }
     menu.addItem(.separator())
     menu.addItem(withTitle: "Quit Cue", action: #selector(NSApplication.terminate), keyEquivalent: "")

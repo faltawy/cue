@@ -186,6 +186,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
   }
 
   /// Quitting mid-call still saves the last words.
+  func applicationWillTerminate(_: Notification) {
+    do { try app.updates.replace() } catch { NSLog("the update couldn't be installed: \(error)") }
+  }
+
   func applicationShouldTerminate(_ application: NSApplication) -> NSApplication.TerminateReply {
     guard app.recorder.state != .idle else {
       app.library.saveAll()

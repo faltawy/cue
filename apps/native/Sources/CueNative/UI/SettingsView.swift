@@ -116,7 +116,8 @@ private struct GeneralSettings: View {
     }
     if Updates.released {
       SettingSwitch(
-        title: "Update by itself", detail: "Gets new versions from GitHub, and installs them when you restart Cue. Nothing about you is sent.",
+        title: "Update by itself",
+        detail: "Gets new versions from GitHub, and installs them when you quit or restart Cue. Nothing about you is sent.",
         isOn: $settings.updates)
       UpdateRow(app: app)
     }
@@ -129,7 +130,7 @@ private struct UpdateRow: View {
   var body: some View {
     SettingRow(title: "Cue \(Updates.version)", detail: detail, beside: true) {
       if case .ready = app.updates.state {
-        Button("Restart to update") { app.updates.install() }.buttonStyle(.cue(.primary)).disabled(app.updateWaits != nil)
+        Button("Restart to update") { app.updates.restart() }.buttonStyle(.cue(.primary)).disabled(app.updateWaits != nil)
       } else {
         Button("Check now") { Task { await app.updates.check() } }.buttonStyle(.cue(.secondary)).disabled(busy)
       }
