@@ -43,7 +43,7 @@ struct CapsuleView: FloatingContent {
           }
         }
     }
-    .card(at: place)
+    .card(at: place, alignment: .topTrailing)
     .onChange(of: news.id, initial: true) { if !news.id.isEmpty { lastNews = news } }
     .onChange(of: wanted, initial: true) { if let wanted, !built.contains(wanted) { built.append(wanted) } }
     .onChange(of: size, initial: true) {
