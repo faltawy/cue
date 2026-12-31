@@ -109,6 +109,43 @@ private struct GeneralSettings: View {
     SettingRow(title: "Meetings from the old Cue", detail: "Copies any that aren't here yet. The old app keeps its own.", beside: true) {
       Button("Import") { app.importFromCue() }.buttonStyle(.cue(.secondary))
     }
+    if Updates.released {
+      SettingSwitch(
+        title: "Update by itself", detail: "Gets new versions from GitHub, and installs them when you restart Cue. Nothing about you is sent.",
+        isOn: $settings.updates)
+      UpdateRow(app: app)
+    }
+  }
+}
+
+private struct UpdateRow: View {
+  let app: AppModel
+
+  var body: some View {
+    SettingRow(title: "Cue \(Updates.version)", detail: detail, beside: true) {
+      if case .ready = app.updates.state {
+        Button("Restart to update") { app.updates.install() }.buttonStyle(.cue(.primary)).disabled(app.updateWaits != nil)
+      } else {
+        Button("Check now") { Task { await app.updates.check() } }.buttonStyle(.cue(.secondary)).disabled(busy)
+      }
+    }
+  }
+
+  private var busy: Bool {
+    switch app.updates.state {
+    case .checking, .downloading: true
+    case .idle, .ready, .failed: false
+    }
+  }
+
+  private var detail: String {
+    switch app.updates.state {
+    case .idle: app.updates.checked.map { "Up to date, checked at \($0.formatted(date: .omitted, time: .shortened))." } ?? "Not checked yet."
+    case .checking: "Checking…"
+    case .downloading(let version): "Downloading \(version)…"
+    case .ready(let version): app.updateWaits ?? "\(version) is ready."
+    case .failed(let problem): problem
+    }
   }
 }
 

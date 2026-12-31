@@ -8,6 +8,7 @@ final class AppModel {
   let recorder = Recorder()
   let player = Player()
   let dictation = Dictation()
+  let updates = Updates()
   var showsCoach = true
   /// Something that isn't about one meeting.
   var notice: String?
@@ -245,6 +246,27 @@ final class AppModel {
   private func lookAhead() {
     let new = settings.usesCalendar ? Event.next(in: calendar.today(), at: .now) : nil
     if next != new { next = new }
+  }
+
+  // MARK: Updates
+
+  func watchUpdates() {
+    guard Updates.released else { return }
+    Task {
+      try? await Task.sleep(for: .seconds(30))
+      while true {
+        if settings.updates { await updates.check() }
+        try? await Task.sleep(for: .seconds(6 * 3600))
+      }
+    }
+  }
+
+  /// Why Cue can't restart right now.
+  var updateWaits: String? {
+    if recorder.state != .idle { return "Cue can restart once the recording stops." }
+    if coaches.values.contains(where: \.answering) { return "Cue can restart once the coach has answered." }
+    if library.meetings.contains(where: \.summarizing) { return "Cue can restart once the summary is written." }
+    return nil
   }
 
   // MARK: Calls

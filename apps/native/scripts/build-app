@@ -1,5 +1,5 @@
 #!/bin/sh
-# Builds "build/Cue Native.app". Signing with the same certificate every time keeps the permissions macOS granted.
+# Builds "build/Cue Native.app"; a release also gets CUE_VERSION and CUE_BUILD. Signing with the same certificate every time keeps the permissions macOS granted.
 set -e
 cd "$(dirname "$0")/.."
 unset SDKROOT
@@ -12,5 +12,9 @@ mkdir -p "$app/Contents/MacOS" "$app/Contents/Resources"
 cp -R Resources/ "$app/Contents/Resources/"
 cp "$(swift build -c release --show-bin-path)/CueNative" "$app/Contents/MacOS/CueNative"
 cp Info.plist "$app/Contents/Info.plist"
+if [ -n "$CUE_VERSION" ]; then  # A release, which looks for the ones after it.
+  /usr/libexec/PlistBuddy -c "Set CFBundleShortVersionString $CUE_VERSION" -c "Set CFBundleVersion ${CUE_BUILD:-1}" \
+    -c "Add CueUpdates bool true" "$app/Contents/Info.plist"
+fi
 codesign --force --options runtime --entitlements Cue.entitlements --sign "$identity" "$app"
 du -sh "$app"

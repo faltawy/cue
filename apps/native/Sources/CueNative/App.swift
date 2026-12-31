@@ -91,6 +91,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
       _ = app.notifier  // A click on a notification can be what starts Cue.
       app.watchCalls()
       app.watchCalendar()
+      app.watchUpdates()
       hotKey = HotKey(kVK_ANSI_K, cmdKey | shiftKey) { [weak self] in self?.summon() }
     }
     watchApp()

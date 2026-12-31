@@ -4,6 +4,7 @@ Cue rebuilt in Swift: records a call, shows the live transcript, coaches private
 
 - `scripts/build-tinyasr` builds the TinyASR library from a fixed version of its source. Needed once, and needs Rust.
 - `scripts/build-app` builds `build/Cue Native.app`, signed with the certificate named in `git config cue.signingIdentity` (or `CUE_SIGNING_IDENTITY`). Quit the app first.
+- `scripts/package` packs the built app into the disk image and the zip of a release (`docs/RELEASING.md`).
 - `swift run CueNative demo [summary|notes|transcript|review|settings [transcription|coach|tools]|capsule [open]|offer|approval] [--light|--dark] [--snapshot <png>]` opens made-up meetings, for working on the UI.
 - `swift run CueNative transcribe|ask|watch|summarize|coach|import …` runs one part without the window. Settings can follow, like `-assistant codex -speech deepgram`; `CUE_KEY` and `CUE_SPEECH_URL` stand in for the saved key and the real service.
 - `swift test`; `xcrun swift-format format -i -r Sources Tests`
@@ -15,6 +16,7 @@ How it works:
 - `Assistant/` has one `Assistant` per kind of AI: `Claude` and `Codex` run your own signed-in command-line app and can use tools; `ChatAPI` is any service with OpenAI's chat API and can't. `Coach` is a meeting's chat, the watcher that decides whether to speak up, and the review after the call. The watcher may look things up but never change anything.
 - `Toolbox` decides what a tool may do. Tools only read until the user allows changes for that server, and Gmail never sends. In the chat, Claude can ask for a change that isn't allowed, and the user answers on a card; Codex is only given the tools it may use. `CoachTools` serves the coach's own tools (search meetings, name a voice, add to notes, rename, remember, stop) on 127.0.0.1 with a token made at each launch.
 - A question can carry skills (`Skill`: Claude Code's and Codex's own folders), past meetings, files and pictures (`Attachment`). The coach reads the default folder, or the one chosen for that meeting; outside it, only the folders of skills.
+- `Updates` looks for a newer `native-v*` release on GitHub, and only installs one signed with the same certificate. Only a released app does it, not one built here.
 - `Mac/` is the calendar, Spotlight, notifications, the menu bar and the window picker. All but the menu bar and the picker are off until turned on in the settings.
 - The coach ends an answer with a fenced `move` block, which becomes the Say/Ask card, and sometimes a `next` block, which becomes the first chip. Plain text, so every AI can do it.
 - `Meetings/` keeps each meeting as a folder in `~/Library/Application Support/Cue Native/Meetings`: `meeting.json`, `notes.md`, `summary.md`, `chat.json` and the audio. `CueImport` copies meetings from the first Cue and only reads its library.

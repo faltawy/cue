@@ -26,6 +26,7 @@ final class Settings {
     usesCalendar = store.bool(forKey: "usesCalendar")
     notifies = store.bool(forKey: "notifies")
     inSpotlight = store.bool(forKey: "inSpotlight")
+    updates = store.object(forKey: "updates") as? Bool ?? true
   }
 
   var speech: SpeechProvider { didSet { store.set(speech.rawValue, forKey: "speech") } }
@@ -58,6 +59,8 @@ final class Settings {
   var usesCalendar: Bool { didSet { store.set(usesCalendar, forKey: "usesCalendar") } }
   /// Says when a summary is ready.
   var notifies: Bool { didSet { store.set(notifies, forKey: "notifies") } }
+  /// Looks for new versions of Cue by itself.
+  var updates: Bool { didSet { store.set(updates, forKey: "updates") } }
   var inSpotlight: Bool { didSet { store.set(inSpotlight, forKey: "inSpotlight") } }
 
   func forget(_ fact: String) { memory = memory.components(separatedBy: "\n").filter { $0 != fact }.joined(separator: "\n") }
