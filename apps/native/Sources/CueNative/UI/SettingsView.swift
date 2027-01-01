@@ -5,28 +5,16 @@ import SwiftUI
 struct SettingsView: View {
   enum Page: String, CaseIterable {
     case general, appearance, transcription, coach, tools, updates
-
-    var symbol: String {
-      switch self {
-      case .general: "gearshape"
-      case .appearance: "paintpalette"
-      case .transcription: "waveform"
-      case .coach: "bubble.left"
-      case .tools: "wrench.and.screwdriver"
-      case .updates: "arrow.down.circle"
-      }
-    }
   }
 
   let app: AppModel
   let page: Page
 
   var body: some View {
-    HStack(spacing: 0) {
-      navigation.panel().frame(width: 260)
+    VStack(spacing: 0) {
+      header
       ScrollView {
         VStack(alignment: .leading, spacing: 24) {
-          Text(page.rawValue.capitalizedFirst).font(.pageTitle)
           if let notice = app.notice { Notice(text: notice) }
           switch page {
           case .general: GeneralSettings(app: app, settings: app.settings)
@@ -37,7 +25,7 @@ struct SettingsView: View {
           case .updates: UpdateSettings(app: app, settings: app.settings)
           }
         }
-        .frame(maxWidth: 600, alignment: .leading).padding(.horizontal, 32).padding(.vertical, 48).frame(maxWidth: .infinity)
+        .frame(maxWidth: 600, alignment: .leading).padding(32).frame(maxWidth: .infinity)
       }
       .id(page)
       .frame(maxWidth: .infinity, maxHeight: .infinity)
@@ -45,46 +33,28 @@ struct SettingsView: View {
     .foregroundStyle(Color.foreground)
   }
 
-  private var navigation: some View {
-    VStack(alignment: .leading, spacing: 1) {
-      Button {
-        app.closeSettings()
-      } label: {
-        HStack(spacing: 6) {
-          Image(systemName: "chevron.left").font(.system(size: 11, weight: .medium))
-          Text("Back")
+  /// As high as a meeting's, beside the window's buttons.
+  private var header: some View {
+    ZStack {
+      Segmented(
+        options: Page.allCases.map { ($0, $0.rawValue.capitalizedFirst) },
+        selection: Binding(get: { page }, set: { app.settingsPage = $0 }), news: app.updates.isReady ? .updates : nil)
+      HStack {
+        Button {
+          app.closeSettings()
+        } label: {
+          HStack(spacing: 6) {
+            Image(systemName: "chevron.left").font(.system(size: 11, weight: .medium))
+            Text("Back")
+          }
         }
+        .buttonStyle(.cue(.ghost)).keyboardShortcut(.cancelAction).help("Back to your meetings (Esc)")
+        Spacer()
+        if app.recorder.state != .idle { RecordButton(app: app) }
       }
-      .buttonStyle(.cue(.ghost)).keyboardShortcut(.cancelAction).help("Back to your meetings (Esc)").padding(.top, 48).padding(.bottom, 8)
-      ForEach(Page.allCases, id: \.self) { item in
-        PageRow(page: item, selected: item == page, news: item == .updates && app.updates.isReady) { app.settingsPage = item }
-      }
-      Spacer()
-      if app.recorder.state != .idle { RecordButton(app: app) }
+      .padding(.leading, 84).padding(.trailing, 16)
     }
-    .padding(.horizontal, 8).padding(.bottom, 12).frame(maxWidth: .infinity, alignment: .leading)
-  }
-}
-
-private struct PageRow: View {
-  let page: SettingsView.Page
-  let selected: Bool
-  let news: Bool
-  let open: () -> Void
-  @State private var hovering = false
-
-  var body: some View {
-    Button(action: open) {
-      HStack(spacing: 8) {
-        Image(systemName: page.symbol).font(.system(size: 12)).foregroundStyle(Color.mutedForeground).frame(width: 18)
-        Text(page.rawValue.capitalizedFirst).font(selected ? .uiMedium : .ui).foregroundStyle(Color.foreground)
-        Spacer(minLength: 0)
-        if news { Circle().fill(Color.primary).frame(width: 6, height: 6).accessibilityLabel("New version ready") }
-      }
-      .frame(maxWidth: .infinity, alignment: .leading).padding(.horizontal, 10).frame(height: 32)
-      .sidebarRow(selected: selected, hovering: hovering)
-    }
-    .buttonStyle(.bare).onHover { hovering = $0 }.accessibilityAddTraits(selected ? .isSelected : [])
+    .frame(height: 52).hairline(.bottom)
   }
 }
 

@@ -40,7 +40,6 @@ extension Font {
   static let reading = cue(14)
   static let asking = cue(14)
   static let title_ = cue(15, .semibold)
-  static let pageTitle = cue(20, .semibold)
 }
 
 /// Decided by the first letter, like the Unicode paragraph rule.
