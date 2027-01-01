@@ -69,6 +69,6 @@ private func write(_ text: String, to place: URL) throws {
   let trash = try #require(try library.delete(meeting))
   #expect(library.meetings.isEmpty && !FileManager.default.fileExists(atPath: meeting.folder.path))
   try library.restore(meeting, from: trash)
-  #expect(library.selected === meeting)
+  #expect(library.meetings.first === meeting)
   #expect(Library(root: library.root).meetings.first?.notes == "Not lost.")
 }

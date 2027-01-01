@@ -2,42 +2,47 @@ import SwiftUI
 import Translation
 
 struct MeetingView: View {
-  enum Tab: Hashable { case summary, notes, transcript }
+  enum Section: String, Codable { case summary, notes, transcript }
 
   @Bindable var app: AppModel
+  let tab: Tab
   @Bindable var meeting: Meeting
-  @State private var tab: Tab
+  let front: Bool
   @State private var editing = false
 
-  init(app: AppModel, meeting: Meeting, tab: Tab? = nil) {
-    (self.app, self.meeting) = (app, meeting)
-    _tab = State(
-      initialValue: tab ?? (app.isRecording(meeting) ? .transcript : !meeting.summary.isEmpty ? .summary : meeting.isEmpty ? .notes : .transcript))
-  }
-
   private var live: Bool { app.isRecording(meeting) }
+
+  /// Until one is chosen, the one that says most.
+  private var section: Section {
+    tab.section ?? (live ? .transcript : !meeting.summary.isEmpty ? .summary : meeting.isEmpty ? .notes : .transcript)
+  }
 
   var body: some View {
     VStack(spacing: 0) {
       header
-      Segmented(options: [(.summary, "Summary"), (.notes, "Notes"), (.transcript, "Transcript")], selection: $tab)
-        .frame(maxWidth: .infinity, alignment: .leading).padding(.horizontal, 16).padding(.top, 10)
+      if !app.tabs.several { sections.frame(maxWidth: .infinity, alignment: .leading).padding(.horizontal, 16).padding(.top, 10) }
       if let problem = meeting.problem ?? app.notice ?? (live ? app.silence : nil) {
         Notice(text: problem).padding(.horizontal, 16).padding(.top, 10)
       }
       Group {
-        switch tab {
+        switch section {
         case .summary: summary
         case .notes: editor($meeting.notes, prompt: "Write anything. The summary and the coach read it too.")
-        case .transcript: TranscriptView(app: app, meeting: meeting)
+        case .transcript: TranscriptView(app: app, tab: tab, meeting: meeting)
         }
       }
       .frame(maxWidth: .infinity, maxHeight: .infinity)
     }
-    .onAppear { if !live { app.player.load(meeting) } }
-    .onDisappear { app.player.pause() }
-    .onChange(of: app.jump) { if app.jump != nil { tab = .transcript } }
-    .onChange(of: live) { _, live in tab = live ? .transcript : .summary }
+    .onAppear { tab.section = section }
+    .onChange(of: front, initial: true) { if front, !live, app.player.meeting?.id != meeting.id { app.player.load(meeting) } }
+    .onDisappear { if app.player.meeting?.id == meeting.id { app.player.pause() } }
+    .onChange(of: live) { _, live in tab.section = live ? .transcript : .summary }
+  }
+
+  private var sections: some View {
+    Segmented(
+      options: [(.summary, "Summary"), (.notes, "Notes"), (.transcript, "Transcript")],
+      selection: Binding(get: { section }, set: { tab.section = $0 }), plain: app.tabs.several)
   }
 
   private var header: some View {
@@ -48,13 +53,18 @@ struct MeetingView: View {
         Text(meeting.date.formatted(.dateTime.weekday(.abbreviated).day().month().hour().minute())).font(.caption_).foregroundStyle(
           Color.mutedForeground
         )
-        .monospacedDigit()
+        .monospacedDigit().lineLimit(1)
       }
-      RecordButton(app: app)
+      if app.tabs.several {
+        sections.padding(.trailing, 8)
+      } else {
+        NewTabButton(app: app)
+        RecordButton(app: app)
+      }
       MenuButton("More", "ellipsis", items: options)
       IconButton(app.showsCoach ? "Hide coach" : "Show coach", "sidebar.right") { app.showsCoach.toggle() }.keyboardShortcut("\\")
     }
-    .padding(.horizontal, 16).frame(height: 52).hairline(.bottom)
+    .padding(.horizontal, 16).pageHeader(app.tabs)
   }
 
   private var options: [MenuItem] {
@@ -66,7 +76,7 @@ struct MeetingView: View {
       MenuItem(
         title: "Write transcript again", symbol: "waveform", disabled: live || meeting.rewriting != nil || Rewriter.sides(of: meeting) == nil
       ) {
-        tab = .transcript
+        tab.section = .transcript
         Task { await app.rewrite(meeting) }
       },
       MenuItem(title: "Copy summary", symbol: "doc.on.doc", disabled: unwritten) { copyText(meeting.summary) },
@@ -157,15 +167,19 @@ struct RecordButton: View {
 
 struct TranscriptView: View {
   let app: AppModel
+  let tab: Tab
   let meeting: Meeting
   /// The line whose voice is being named.
   @State private var naming: UUID?
   /// The line a coach's card pointed at.
   @State private var marked: UUID?
 
+  /// The recording that is ready to play is this one.
+  private var mine: Bool { app.player.meeting?.id == meeting.id }
+
   var body: some View {
     VStack(spacing: 0) {
-      if !meeting.audio.isEmpty, !app.isRecording(meeting), app.player.duration > 0 {
+      if !meeting.audio.isEmpty, !app.isRecording(meeting), mine, app.player.duration > 0 {
         PlayerBar(player: app.player).padding(.horizontal, 16).padding(.top, 10)
       }
       if let done = meeting.rewriting {
@@ -190,9 +204,9 @@ struct TranscriptView: View {
             .motion(.enter, value: marked)
           }
           .defaultScrollAnchor(app.isRecording(meeting) ? .bottom : .top)
-          .onChange(of: app.jump, initial: true) {
-            guard let jump = app.jump else { return }
-            app.jump = nil
+          .onChange(of: tab.jump, initial: true) {
+            guard let jump = tab.jump else { return }
+            tab.jump = nil
             marked = meeting.transcript.lines.last { $0.start <= jump + 1 }?.id
             if let marked { scroll.scrollTo(marked, anchor: .center) }
           }
@@ -211,9 +225,9 @@ struct TranscriptView: View {
   private func row(_ line: Line, live: Bool) -> some View {
     LineView(
       line: line, name: meeting.name(of: line), live: live,
-      playing: app.player.playing && app.player.time >= line.start && app.player.time < line.start + 3,
+      playing: mine && app.player.playing && app.player.time >= line.start && app.player.time < line.start + 3,
       rename: { naming = line.id },
-      play: { if app.player.duration > 0 { app.player.play(from: line.start) } },
+      play: { if mine, app.player.duration > 0 { app.player.play(from: line.start) } },
       naming: naming == line.id
         ? VoiceName(current: meeting.names[line.voice] ?? "", known: known) { name in
           if let name { meeting.names[line.voice] = name.isEmpty ? nil : name }

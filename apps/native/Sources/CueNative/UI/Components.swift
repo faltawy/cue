@@ -123,17 +123,41 @@ struct Chip: View {
   }
 }
 
+struct SearchField: View {
+  let prompt: String
+  var height = 32.0
+  @Binding var text: String
+  var focus: FocusState<Bool>.Binding
+
+  var body: some View {
+    HStack(spacing: 6) {
+      Image(systemName: "magnifyingglass").font(.system(size: 12)).foregroundStyle(Color.mutedForeground)
+      TextField(text: $text, prompt: Text(prompt).foregroundStyle(Color.mutedForeground)) { EmptyView() }.textFieldStyle(.plain).font(.ui)
+        .focused(focus)
+      if !text.isEmpty {
+        Button("Clear", systemImage: "xmark") { text = "" }.labelStyle(.iconOnly).buttonStyle(.bare).foregroundStyle(Color.mutedForeground).font(
+          .system(size: 10))
+      }
+    }
+    .padding(.horizontal, 10).frame(height: height)
+    .background(Color.card, in: .rect(cornerRadius: Radius.md)).outline(focus.wrappedValue ? .foreground : .border, Radius.md).motion(
+      .hover, value: focus.wrappedValue)
+  }
+}
+
 struct Segmented<Value: Hashable>: View {
   let options: [(value: Value, label: String)]
   @Binding var selection: Value
   /// The option with something new behind it.
   var news: Value?
+  /// Only words, where a box would be one too many.
+  var plain = false
   /// The highlight slides from one option to the next.
   @Namespace private var pill
   @Environment(\.colorScheme) private var scheme
 
   var body: some View {
-    HStack(spacing: 0) {
+    HStack(spacing: plain ? 14 : 0) {
       ForEach(options, id: \.value) { option in
         let selected = option.value == selection
         Button {
@@ -143,9 +167,9 @@ struct Segmented<Value: Hashable>: View {
             Text(option.label).font(.uiMedium).foregroundStyle(selected ? Color.foreground : .mutedForeground)
             if option.value == news { Circle().fill(Color.primary).frame(width: 6, height: 6).accessibilityLabel("New") }
           }
-          .padding(.horizontal, 10).frame(height: 24)
+          .padding(.horizontal, plain ? 0 : 10).frame(height: 24)
           .background {
-            if selected {
+            if selected, !plain {
               RoundedRectangle(cornerRadius: Radius.sm).fill(scheme == .dark ? Color.input : .background).shadow(
                 color: .black.opacity(0.12), radius: 1.5, y: 0.5
               )
@@ -157,7 +181,7 @@ struct Segmented<Value: Hashable>: View {
         .buttonStyle(.bare).accessibilityAddTraits(selected ? .isSelected : [])
       }
     }
-    .padding(2).background(Color.muted, in: .rect(cornerRadius: Radius.md)).fixedSize().motion(.layout, value: selection)
+    .padding(2).background(plain ? .clear : Color.muted, in: .rect(cornerRadius: Radius.md)).fixedSize().motion(.layout, value: selection)
   }
 }
 

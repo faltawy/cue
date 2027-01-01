@@ -226,10 +226,11 @@ struct ChatScroller<Content: View>: View {
     ScrollView { content }
       .scrollPosition($place).defaultScrollAnchor(.bottom, for: .initialOffset).defaultScrollAnchor(.top, for: .alignment)
       .onScrollGeometryChange(for: Extent.self) {
-        Extent(height: $0.contentSize.height, below: $0.contentSize.height + $0.contentInsets.bottom - $0.visibleRect.maxY)
+        Extent(
+          height: $0.contentSize.height, below: $0.contentSize.height + $0.contentInsets.bottom - $0.visibleRect.maxY, room: $0.containerSize.height)
       } action: { old, new in
-        // Growing moves the end away; only the user scrolling means they left it.
-        if new.height > old.height, !away { place.scrollTo(edge: .bottom) } else { away = new.below > 40 }
+        // Growing, or less room, moves the end away; only the user scrolling means they left it.
+        if !away, new.height > old.height || new.room < old.room { place.scrollTo(edge: .bottom) } else { away = new.below > 40 }
       }
       .overlay(alignment: .bottom) {
         if away {
@@ -249,6 +250,7 @@ struct ChatScroller<Content: View>: View {
   private struct Extent: Equatable {
     let height: Double
     let below: Double
+    let room: Double
   }
 }
 
