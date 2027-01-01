@@ -18,7 +18,7 @@ enum WorstCase {
   static let details = "To: \(people.joined(separator: ", "))\nLink: \(link)\nBody: \(english)\n\(arabic)\n\(english)"
 
   static func library() -> Library {
-    let library = Library(root: FileManager.default.temporaryDirectory.appending(path: "cue-worst-\(UUID().uuidString)"))
+    let library = Library(root: Demo.folder.appending(path: "Meetings"))
     func add(_ title: String, daysAgo: Double, minutes: Double, _ fill: (Meeting) -> Void = { _ in }) {
       let meeting = library.add(title: title, at: .now - daysAgo * 86_400 - 600)
       meeting.duration = minutes * 60
@@ -38,6 +38,7 @@ enum WorstCase {
     add("Northwind Industries Holdings <> Contoso: bi-daily pilot standup and migration review (rescheduled again)", daysAgo: 0, minutes: 187) {
       full($0)
     }
+    Demo.know(people)
     return library
   }
 

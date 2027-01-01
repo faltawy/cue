@@ -7,6 +7,7 @@ final class AppModel {
   let tabs: Tabs
   let settings: Settings
   let recorder: Recorder
+  let voices: Voices
   let player = Player()
   let dictation = Dictation()
   let updates = Demo.isOn ? Demo.updates : Updates()
@@ -36,10 +37,13 @@ final class AppModel {
   init(library: Library, settings: Settings? = nil, store: UserDefaults? = nil, hearing: Hearing = Hearing()) {
     let settings = settings ?? Settings()
     (self.library, self.settings, recorder) = (library, settings, Recorder(hearing: hearing))
+    voices = Voices(file: library.root.deletingLastPathComponent().appending(path: "voices.json"), read: hearing.voice)
     tabs = Tabs(library: library, store: store)
     tabs.left = { [weak self] in self?.left($0) }
     recorder.onLine = { [weak self] line in
-      guard let self, settings.nudges, let meeting = recorder.meeting else { return }
+      guard let self, let meeting = recorder.meeting else { return }
+      if line.side == .them { compareVoices(in: meeting) }
+      guard settings.nudges else { return }
       Task {
         guard let nudge = await self.coach(for: meeting).heard(line) else { return }
         self.freshNudge = nudge.id
@@ -212,6 +216,7 @@ final class AppModel {
     guard let meeting = recorder.meeting, recorder.state != .stopping else { return }
     await recorder.stop()
     tabs.release()
+    learnVoices(in: meeting)
     (floats, capsuleOpen, freshNudge) = (floats ?? false, false, nil)
     if tabs.current.meeting?.id == meeting.id || player.meeting?.id == meeting.id { player.load(meeting) }
     coach(for: meeting).settingsChanged()
@@ -229,6 +234,7 @@ final class AppModel {
       if player.meeting?.id == meeting.id { player.load(meeting) }
       if meeting.duration == 0 { meeting.duration = meeting.transcript.lines.last?.ending ?? 0 }
       meeting.save()
+      learnVoices(in: meeting)
     }
   }
 
@@ -256,11 +262,12 @@ final class AppModel {
       }
       guard !new.lines.isEmpty else { throw CueError("nobody was heard speaking") }
       let (transcript, names) = (meeting.transcript, meeting.names)
-      meeting.transcript = new
+      (meeting.transcript, meeting.resembles) = (new, [:])
       // TinyASR doesn't tell the people on the other side apart, so a name only stays when there was one.
       let theirs = names.filter { $0.key.hasPrefix("them") }
       if theirs.count == 1 { meeting.names["them"] = theirs.first?.value }
       coach(for: meeting).settingsChanged()
+      compareVoices(in: meeting)
       offerUndo("Transcript written again") { (meeting.transcript, meeting.names) = (transcript, names) }
     } catch { meeting.problem = "The transcript stays as it was: \(error.localizedDescription)" }
   }

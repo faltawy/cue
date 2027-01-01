@@ -31,6 +31,7 @@ Open the settings with ⌘, or the gear above the list of meetings. They open in
 | Provider | What turns the call into text, with its key or its languages. See [Choose how to transcribe](setup.md#choose-how-to-transcribe) |
 | Languages | What people speak in your calls. With Soniox and Deepgram a hint, with TinyASR and Apple the only ones they hear |
 | Names and words | What to spell right |
+| Recognise voices | Suggests the name of someone you named in an earlier call, and lists whose voice it knows. Off at first. See [Let Cue suggest who it is](recording.md#let-cue-suggest-who-it-is) |
 
 ## Coach
 

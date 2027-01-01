@@ -2,6 +2,10 @@
 
 What people notice in each version, newest first. A release takes its notes from here.
 
+## 1.2.0
+
+- Cue can recognise voices. Once you name someone in a transcript, it suggests their name when they are in another call, and you decide. Turn it on under Settings, Transcription, where you can also make it forget anyone. What it knows of a voice is made on your Mac and never leaves it.
+
 ## 1.1.1
 
 - Choose which languages a transcription service should expect, under Settings, Transcription. Until now it was always Arabic and English.

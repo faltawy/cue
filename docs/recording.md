@@ -45,6 +45,17 @@ To change how summaries are written, say so under **Your instructions** in **Set
 
 Click a name in the transcript and type the right one, or pick it from the list. Every line of that voice gets the name.
 
+### Let Cue suggest who it is
+
+Turn on **Recognise voices** in **Settings → Transcription**. When someone you named before is in another call, the transcript says so, for example **Speaker 2 sounds like Sara**. Click **Use this name**, or the **×** if it's someone else. Cue never fills in a name by itself.
+
+- It learns from the calls in which you named someone, also the ones from before you turned it on.
+- It needs a few sentences from a person, and asks during the call or after it.
+- It works best with Soniox or Deepgram, which tell the people on the other side apart. With the others it works when one person is on the other side.
+- Over a phone line a voice sounds different, so it misses people more often. Name them again there and it learns that too.
+
+In some places you need people's permission to keep what identifies their voice. See [Privacy and your data](privacy.md#voices).
+
 ### Listen again
 
 Press play above the transcript, or click the time of a line to hear it from there.
