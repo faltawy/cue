@@ -63,7 +63,7 @@ git tag -a native-v1.0.0 -m "Cue 1.0.0"
 git push origin native-v1.0.0
 ```
 
-The `native` job of the same workflow builds the TinyASR library, runs the tests, takes the version from the tag, signs with the same certificate, and publishes `Cue_<version>_aarch64.dmg` with the `.zip` that installed copies update from. Its releases are always prereleases: the desktop app updates from the newest full release, and must never find this one there. A tag like `native-v0.2.0-beta.1` is published, but installed apps don't update to it.
+The `native` job of the same workflow builds the TinyASR library, runs the tests, takes the version from the tag, signs with the same certificate, and publishes `Cue_<version>_aarch64.dmg` with the `.zip` that installed copies update from. The release is marked Latest. The desktop app looks for its updates in whatever is marked Latest, so the job brings the `latest.json` of the one before along, which still points to the desktop app's own newest version. A tag like `native-v0.2.0-beta.1` is published, but installed apps don't update to it.
 
 To try the build without publishing, from any branch and without a tag: Actions > Release > Run workflow, `app: native`, `publish_release: false`. The app is then attached to the run for a week.
 

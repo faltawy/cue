@@ -41,7 +41,7 @@ Light, dark, or whatever your Mac does, in a theme and with an icon you like.
 
 ## Install
 
-1. Open the [releases](https://github.com/faltawy/cue/releases), and download `Cue_<version>_aarch64.dmg` from the newest one. The release GitHub calls "Latest" is the earlier Cue, 0.17.
+1. Download `Cue_<version>_aarch64.dmg` from the [latest release](https://github.com/faltawy/cue/releases/latest).
 2. Open it and drag **Cue** into **Applications**.
 3. Open **Cue**. macOS says it can't check it, because Cue is signed with its own certificate and not one from Apple. If you trust this repository, open **System Settings → Privacy & Security**, scroll to **Security**, and click **Open Anyway**.
 

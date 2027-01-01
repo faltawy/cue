@@ -311,14 +311,18 @@ jobs:
           name: Cue
           path: apps/native/build/Cue_*
           retention-days: 7
-      # Always a prerelease: the desktop app updates itself from the newest full release.
+      # The desktop app looks for its updates in the release marked Latest, so its own update file moves along.
       - name: Publish the release
         if: github.event_name != 'workflow_dispatch' || inputs.publish_release
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          gh release create "$TAG" --repo "$RELEASES_REPO" --verify-tag --draft --prerelease --latest=false \
-            --title "Cue $VERSION" --notes-file "$RUNNER_TEMP/notes.md" build/Cue_*
-          gh release edit "$TAG" --repo "$RELEASES_REPO" --draft=false --prerelease --latest=false
+          mark=(--prerelease=false --latest)
+          if [[ "$VERSION" == *-* ]]; then mark=(--prerelease --latest=false); fi
+          gh release download --repo "$RELEASES_REPO" --pattern latest.json --dir build
+          gh release create "$TAG" --repo "$RELEASES_REPO" --verify-tag --draft \
+            --title "Cue $VERSION" --notes-file "$RUNNER_TEMP/notes.md" build/Cue_* build/latest.json
+          gh release edit "$TAG" --repo "$RELEASES_REPO" --draft=false "${mark[@]}"
           curl -fsSL -o /dev/null "https://github.com/$RELEASES_REPO/releases/download/$TAG/Cue_${VERSION}_aarch64.zip"
+          curl -fsSL -o /dev/null "https://github.com/$RELEASES_REPO/releases/latest/download/latest.json"
       - *remove-keychain
