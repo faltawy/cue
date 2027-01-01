@@ -1,104 +1,85 @@
 # Troubleshooting
 
-This page lists common problems and how to fix them. If yours isn't here, [report it](#report-a-problem).
-
-## macOS asks for my password after an update
-
-Cue keeps API keys and tool passwords in your login Keychain. After an update, macOS may ask for your login password once so the new version can read them. Enter it and choose **Always Allow**.
-
-If saving an API key fails with "macOS cannot access your login Keychain", click **Repair Keychain Access**. Cue locks your login Keychain for a moment, and macOS asks for your Mac password to unlock it. Cue then saves the key again.
+If your problem isn't here, [report it](#report-a-problem).
 
 ## Cue won't open the first time
 
-macOS may say the developer cannot be verified or Apple cannot check Cue for malicious software. Current Cue releases use a self-signed certificate rather than an Apple-issued Developer ID and have not been notarized by Apple. Apple therefore cannot verify the developer or confirm that the app passed its malware checks.
+macOS says it can't check Cue for malicious software. That is because Cue is signed with its own certificate and not with one from Apple, so Apple hasn't checked it.
 
-If you trust the copy you downloaded from the [official Cue releases](https://github.com/faltawy/cue/releases/latest):
+If you trust the copy you downloaded from the [releases of this repository](https://github.com/faltawy/cue/releases/latest):
 
-1. Drag **Cue** from the DMG into **Applications**, then try opening it.
-2. Dismiss the warning and open **System Settings → Privacy & Security**.
+1. Drag **Cue** into **Applications** and try to open it.
+2. Close the warning, and open **System Settings → Privacy & Security**.
 3. Scroll to **Security** and click **Open Anyway** next to the message about Cue.
-4. Confirm **Open** and authenticate with your Mac password or Touch ID if asked.
+4. Confirm with your password or Touch ID.
 
-macOS saves an exception, so you can open that copy normally afterward. **Open Anyway** is available for about an hour after an attempted launch; if it is missing, try opening Cue again. A managed work Mac may restrict this option; contact your administrator.
+You only do this once per copy. The button is there for about an hour after you tried to open Cue. On a Mac that your work manages, it may not be allowed.
 
-These steps apply to an unverified-developer or missing-notarization warning. If macOS says Cue will damage your computer or contains malware, do not override it; [report the exact warning](#report-a-problem).
+If macOS says that Cue contains malware or will damage your Mac, don't open it, and [report it](#report-a-problem).
 
-See Apple’s [instructions for opening an app blocked by security settings](https://support.apple.com/en-sg/guide/mac-help/mh40617/mac). No Terminal commands or system-wide security changes are needed.
+## Record opens the settings instead
 
-## "Live transcription is not configured"
+Transcription isn't set up. Download a language, or add the key of the service you chose. See [Choose how to transcribe](setup.md#choose-how-to-transcribe).
 
-You started recording without a working transcription model. Cue is still saving the audio.
+## The other side isn't heard
 
-1. Click **Configure**, or open **Settings → Transcription**.
-2. Pick a model under **Model being used**.
-3. For a cloud service, add its API key under **Configure Providers**. For a model on your Mac, click **Download** and wait until it's ready.
-4. Open the note and choose **Re-transcribe** from the Transcript tab menu to transcribe the saved audio.
+After 15 seconds without any sound from your Mac, Cue says **No sound from the other side yet**. If someone is talking:
 
-## The live transcript stopped
+1. Open **System Settings → Privacy & Security → Screen & System Audio Recording** and allow Cue.
+2. Stop, and record again.
 
-The transcript says why. Common reasons:
+## I'm not heard
 
-- You're offline, or Cue can't reach the service. Cue keeps recording and tries again by itself. When it can reach the service, it fills in the missing part from the recording.
-- The connection is slow (from 0.2.0). Cue keeps trying. You don't need to do anything.
-- The service rejected your API key. Check the key in **Settings → Transcription**. Cue doesn't try again until you fix it.
-- The service is down. Wait, or choose another service and re-transcribe later.
+Allow Cue in **System Settings → Privacy & Security → Microphone**. Cue uses the microphone chosen in **System Settings → Sound → Input**.
 
-If the transcript still has gaps after the meeting, the Transcript tab says "This transcript is incomplete." Cue keeps the audio and tries again. You can also choose **Re-transcribe**.
+## The transcript stopped
 
-## Cue doesn't hear me, or doesn't hear the others
+The meeting says why, and the sound is still being recorded.
 
-- In **Settings → Permissions**, check that Microphone and System audio are both allowed.
-- In **Settings → Meetings → Audio**, check the **Microphone**.
-- During a meeting, Cue warns you with "No audio is being captured" or tells you which source stopped.
+- **The key wasn't accepted.** Check it in **Settings → Transcription**.
+- **The connection was lost.** Cue tries five times. After that, stop and record again to go on with the transcript.
 
-## The coach doesn't open
+After the call, [write the transcript again](recording.md#write-the-transcript-again) to fill what is missing.
 
-- Press ⇧⌘K, or choose **Coach** in the menu bar menu.
-- If the shortcut does nothing, another app may use the same keys. Choose new keys in **Settings → General → Coach shortcut**.
-- If the coach shows "Connecting to the coach…" for a long time, quit Cue with ⌘Q and open it again.
+## The transcript is in the wrong language, or full of mistakes
 
-## The coach asks me to sign in
+- With TinyASR or Apple, check the languages in **Settings → Transcription**. The services get more words right, above all in a call with several languages.
+- Add names under **Names and words**.
+- [Write the transcript again](recording.md#write-the-transcript-again) for a call you already had.
 
-Click **Sign in**, or **Sign in again**. Claude opens Terminal; Codex opens your browser to sign in with ChatGPT. When you're done, come back and click **Try again**. You can also sign in from **Settings → AI**. See [AI setup](setup.md#choose-your-ai-provider).
+## There is no summary
 
-## "Usage limit reached" or a provider connection error
+Open **Summary** and click **Write summary**. If that fails, the meeting says why: most often the AI isn't signed in, or has no key or model. See [Choose the AI](setup.md#choose-the-ai).
 
-Your provider is limiting requests on your plan, or Cue can't reach it. Wait a moment, then click **Try again**. Summaries use the account selected in AI settings, so they may stop working at the same time.
+## Claude or Codex "isn't installed on this Mac"
 
-## "Nudges paused"
+Install it, sign in, and come back to **Settings → Coach**. Cue looks for it in `~/.local/bin`, `/opt/homebrew/bin`, `/usr/local/bin`, `~/.bun/bin` and `~/.volta/bin`. If yours is somewhere else, put a link to it in one of these.
 
-Nudges reached the spend limit for this meeting, or Cue could not estimate the cost of the selected model. You can still ask the coach questions. To raise the limit, change **Spend limit per meeting** in **Settings → AI**.
+## The coach never speaks up
 
-## I don't get coach nudges
+- **Speak up during calls** has to be on in **Settings → Coach**.
+- If the coach's header says **Quiet**, click it.
+- In Seamless mode its suggestions don't appear over the call. They are in the chat, in Cue.
+- It only speaks up when it has something useful, so a quiet call is normal.
 
-- Check that **Nudges** is on in **Settings → AI**.
-- Your model must be a **Live** one, so the coach can follow the meeting while it happens.
-- If the coach panel is hidden, nudges show as notifications only when **Coach nudges** is on in **Settings → Notifications**.
+## A tool doesn't work
 
-## There's no summary
+**Settings → Tools** says what is wrong under its name. Click **Fix…** to give it a new token, or **Try again** if it was off.
 
-Cue skips the summary when a meeting has only a few words. Click **Generate summary** in the Summary tab to try anyway. If you aren't signed in to your selected AI provider, sign in first.
+## Cue is missing from my screenshot
 
-## A permission stopped working
+That is on purpose while it records, and always for the coach's window. Turn off **Hide Cue while recording** in **Settings → General**.
 
-macOS sometimes forgets permissions, for example after an update.
+## macOS asks for my password
 
-1. Open **Settings → Permissions**. A row with a warning icon needs attention.
-2. Click the button on that row to open the right page in System Settings.
-3. Turn Cue off and on again there, then restart Cue.
-
-For the calendar, **Settings → Calendar → Having trouble?** can reset the permission and ask again.
-
-## Find the logs
-
-Cue writes its log to `~/Library/Logs/com.hyprnote.stable/app.log`. Older logs are `app.log.1` to `app.log.5`. To open the folder, choose **Go → Go to Folder…** in Finder and paste `~/Library/Logs/com.hyprnote.stable`.
+Cue keeps its keys in your Keychain, and macOS may ask before a new version can read them. Enter the password of your Mac and choose **Always Allow**.
 
 ## Report a problem
 
-Open an issue at [github.com/faltawy/cue/issues](https://github.com/faltawy/cue/issues). Please include:
+[Open an issue](https://github.com/faltawy/cue/issues) with:
 
-- Your Cue version (in **Settings → General → Updates**) and your macOS version
+- The version of Cue, from **Settings → Updates**, and of macOS
 - What you did, what you expected, and what happened
-- The part of `app.log` from when it happened, if you can
+- What Cue said about it, word for word or as a picture
 
-Logs can contain details about your meetings. Read what you attach and remove anything private.
+Anyone can read an issue. Take out names and anything else private first, from pictures too.
