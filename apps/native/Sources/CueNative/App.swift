@@ -130,6 +130,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate, NSMe
     }
     if !Demo.isOn {
       app.settings.adoptFromCue()
+      Task { await app.finishInterrupted() }
       menuBar = MenuBar(
         app: app, floats: { [weak self] in self?.floats ?? false },
         openCoach: { [weak self] in self?.openCoach() })

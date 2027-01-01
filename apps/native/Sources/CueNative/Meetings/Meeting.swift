@@ -215,8 +215,19 @@ final class Meeting: Identifiable {
   }
 
   func forgetAudio() {
-    for file in audio { try? FileManager.default.removeItem(at: folder.appending(path: file)) }
+    for file in audio { Recording.remove(folder.appending(path: file)) }
     audio = []
+  }
+
+  /// After a recording, and at the next start when Cue was cut off in the middle of one. False when there was nothing to do.
+  func finishAudio() async -> Bool {
+    var finished = false
+    for file in audio {
+      do { finished = try await Recording.finish(folder.appending(path: file)) || finished } catch {
+        problem = "Couldn't save the sound of this meeting: \(error.localizedDescription)"
+      }
+    }
+    return finished
   }
 
   func saveIfNeeded() {

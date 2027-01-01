@@ -40,6 +40,26 @@ import Testing
   #expect(again.transcript.lines == meeting.transcript.lines && again.summary == meeting.summary && again.audio == ["me.m4a", "them.m4a"])
 }
 
+@Test @MainActor func aCallThatWasCutOffKeepsItsSound() async throws {
+  let app = try app()
+  await app.record()
+  let meeting = try #require(app.recorder.meeting)
+  try await until { meeting.transcript.lines.count == Demo.call.count }
+  meeting.save()
+  // What is on the disk in the middle of the call is all a crash leaves.
+  let root = FileManager.default.temporaryDirectory.appending(path: UUID().uuidString)
+  try FileManager.default.copyItem(at: app.library.root, to: root)
+  await app.stop()
+
+  let next = AppModel(library: Library(root: root), settings: app.settings)
+  let found = try #require(next.library.meetings.first)
+  next.player.load(found)
+  #expect(next.player.duration == 0)
+  await next.finishInterrupted()
+  #expect(next.player.duration > 0.1 && found.duration > 0.1 && found.problem == nil)
+  #expect(try FileManager.default.contentsOfDirectory(atPath: found.folder.path).filter { $0.hasSuffix(".aac") }.isEmpty)
+}
+
 @Test @MainActor func stoppingInTheMiddleKeepsTheLastWords() async throws {
   let app = try app(Demo.hearing([(.them, 1, "one two three four five six seven eight")], wordsPerSecond: 20))
   await app.record()

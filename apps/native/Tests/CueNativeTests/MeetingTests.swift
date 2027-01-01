@@ -48,7 +48,7 @@ import Testing
   #expect(again.text(of: again.transcript.lines) == "[0:03] Khaled: Hi")
 }
 
-@Test func aGapInTheSoundStaysAGapInTheFile() throws {
+@Test func aGapInTheSoundStaysAGapInTheFile() async throws {
   let url = FileManager.default.temporaryDirectory.appending(path: "\(UUID().uuidString).m4a")
   defer { try? FileManager.default.removeItem(at: url) }
   nonisolated(unsafe) var now = 1.0
@@ -60,8 +60,9 @@ import Testing
     now = 6
     try recording.write(second)
   }
+  #expect(try await Recording.finish(url))
   let length = try AVAudioFile(forReading: url)
-  #expect(abs(Double(length.length) / length.fileFormat.sampleRate - 6) < 0.2)
+  #expect(abs(Double(length.length) / length.processingFormat.sampleRate - 6) < 0.1)
 }
 
 @Test func theMeetingUnderWayWinsOverALongBlockAroundIt() {

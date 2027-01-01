@@ -77,6 +77,7 @@ final class Recorder {
 
   private func finish() async {
     state = .stopping
+    let length = startedAt.map { Date.now.timeIntervalSince($0) }
     microphone?.stop()
     system?.stop()
     (microphone, system) = (nil, nil)
@@ -87,8 +88,9 @@ final class Recorder {
     }
     for reader in readers { await reader.value }
     (transcribers, readers) = ([], [])
-    if let startedAt {
-      meeting?.duration = Date.now.timeIntervalSince(startedAt)
+    if let length {
+      _ = await meeting?.finishAudio()
+      meeting?.duration = length
     } else {
       // It never began, so the note can be recorded into again.
       meeting?.forgetAudio()

@@ -221,6 +221,16 @@ final class AppModel {
     if Talk(meeting.transcript.lines, name: meeting.name) != nil { Task { await coach(for: meeting).review() } }
   }
 
+  /// Cue was cut off during a recording.
+  func finishInterrupted() async {
+    for meeting in library.meetings where recorder.meeting?.id != meeting.id {
+      guard await meeting.finishAudio() else { continue }
+      if player.meeting?.id == meeting.id { player.load(meeting) }
+      if meeting.duration == 0 { meeting.duration = meeting.transcript.lines.last?.ending ?? 0 }
+      meeting.save()
+    }
+  }
+
   func summarize(_ meeting: Meeting) async {
     let old = meeting.summary
     await meeting.summarize(with: settings.makeAssistant(Prompts.summary, effort: .medium))
