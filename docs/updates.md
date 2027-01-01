@@ -1,36 +1,26 @@
 # Updates
 
-Cue finds and downloads new versions by itself. The update installs when you choose to restart Cue, and never in the middle of a meeting.
+Cue looks for a new version 30 seconds after it opens and then every 6 hours, and downloads it. It is installed when you quit or restart Cue, never in the middle of a call.
 
-## How do updates arrive?
+## Install one now
 
-Cue checks for a new version 30 seconds after it opens and then every 6 hours. When it finds one, it downloads it in the background. Nothing changes until you restart.
+When a new version is ready, **Settings → Updates** shows what it brings and has a **Restart to update** button. The menu bar has **Restart to Update** too.
 
-## How do I install an update?
+Cue waits with that while it records, while the coach is answering, and while a summary is being written.
 
-When the download is ready, you see it in two places:
+## Look for one
 
-- **Settings → General → Updates** shows "Update ready" with a **Restart to update** button.
-- The menu bar menu shows **Restart to Update to** and the new version.
+Open **Settings → Updates** and click **Check now**, or choose **Check for Updates…** in the **Cue** menu.
 
-Click either one. Cue installs the update and opens again.
-
-Cue doesn't restart while you record or while the coach is still answering. It tells you why ("Cue restarts once the recording stops." or "Cue restarts once the coach finishes answering."). Try again when that's done.
-
-## How do I check for updates now?
-
-Open **Settings → General → Updates** and click **Check for updates**. The same row shows your version and when Cue last checked, for example "Up to date · checked about 2 hours ago".
-
-## What's new
-
-After an update, Cue opens What's new once to show what changed. To open it later, choose **Help → What's New** in the menu bar, or type "What's new" in ⌘K.
-
-The [releases page](https://github.com/faltawy/cue/releases) lists the changes in every version.
-
-## After an update, macOS asks for my password
-
-macOS may ask for your login password the first time the new version reads the API keys Cue saved in your Keychain. Enter it and choose **Always Allow**. See [Troubleshooting](troubleshooting.md#macos-asks-for-my-password-after-an-update).
+To decide for yourself, turn off **Update by itself**. Cue then only looks when you ask.
 
 ## Install by hand
 
-You can always download the latest version from the [releases page](https://github.com/faltawy/cue/releases/latest) and drag it into Applications to replace the old one. Your notes and settings stay as they are.
+Quit Cue, download the [latest release](https://github.com/faltawy/cue/releases/latest), and drag it into **Applications** in place of the old one. Your meetings and settings stay.
+
+You need this once if you have:
+
+- **Cue 0.17 or earlier**, which doesn't update to this one. See [Coming from the earlier Cue](setup.md#coming-from-the-earlier-cue).
+- **Cue Native**, the name of the first versions of this app. Delete it afterwards. Your meetings and settings are still there.
+
+The [releases page](https://github.com/faltawy/cue/releases) lists what changed in every version.

@@ -54,6 +54,20 @@ Newer versions then install from inside Cue, under **Settings → Updates**.
 3. Ask the coach anything, or wait until it speaks up. ⇧⌘K brings it over whatever you are doing.
 4. Press ⌘R again when the call ends. The summary is there a moment later.
 
+## Guides
+
+| Guide | What is in it |
+| ----- | ------------- |
+| [Setup](docs/setup.md) | Transcription, the AI, permissions, your calendar, coming from the earlier Cue |
+| [Recording calls](docs/recording.md) | Start, stop, the summary, who said what, and what happens when something goes wrong |
+| [Your meetings](docs/meetings.md) | Finding them, tabs, getting ready for one, the files |
+| [The coach](docs/coach.md) | Asking, suggestions, the small window and Seamless, files and tools |
+| [Keyboard shortcuts](docs/shortcuts.md) | All of them |
+| [Settings](docs/settings.md) | Every setting, page by page |
+| [Privacy and your data](docs/privacy.md) | What leaves your Mac, where your data is, how to delete it |
+| [Updates](docs/updates.md) | How new versions arrive |
+| [Troubleshooting](docs/troubleshooting.md) | Common problems, and how to report one |
+
 ## Get help
 
 Found a problem? [Open an issue](https://github.com/faltawy/cue/issues). [Troubleshooting](docs/troubleshooting.md#report-a-problem) lists what to include.
@@ -72,22 +86,7 @@ swift run CueNative demo
 
 ### The earlier Cue
 
-Version 0.17 and before. Its guides:
-
-| Guide | What's in it |
-| ----- | ------------ |
-| [Setup](docs/setup.md) | Permissions, AI providers, transcription, calendar, notifications, menu bar |
-| [Recording meetings](docs/recording.md) | Start and stop, transcript, speakers, summary, upload, export, what happens if something goes wrong |
-| [The coach](docs/coach.md) | Asking, Catch me up, nudges, wrap-up, what the coach can and can't do |
-| [Notes, folders and tags](docs/notes.md) | Finding notes, writing, folders, tags, locking, deleting, calendar |
-| [Contacts](docs/people.md) | People, organizations and meeting participants |
-| [Templates](docs/templates.md) | How summaries are laid out |
-| [Dictation and dictionary](docs/dictation.md) | Speak into any app; teach Cue your words |
-| [Keyboard shortcuts](docs/shortcuts.md) | Every shortcut in one place |
-| [Settings reference](docs/settings.md) | Every setting, page by page |
-| [Privacy and your data](docs/privacy.md) | What leaves your Mac, where your data lives, how to delete it |
-| [Updates](docs/updates.md) | How updates arrive and what's new |
-| [Troubleshooting](docs/troubleshooting.md) | Fixes for common problems, logs, reporting a bug |
+Version 0.17 and before. Its guides are [with that version](https://github.com/faltawy/cue/tree/v0.17.0/docs).
 
 Where it lives:
 

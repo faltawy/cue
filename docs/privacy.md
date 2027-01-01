@@ -1,72 +1,48 @@
 # Privacy and your data
 
-Your notes, transcripts and recordings live on your Mac. Cue has no account and no Cue server. Some data leaves your Mac only because you chose a service for it, and this page lists each case.
+Your meetings are files on your Mac. There is no Cue account and no Cue server, and Cue doesn't collect how you use it. Something leaves your Mac only for a service you chose, or for one of the downloads below.
 
-## What leaves your Mac?
+## What leaves your Mac
 
-| What                                                                      | Where it goes                                                       | When                                                                                                                                                                 |
-| ------------------------------------------------------------------------- | ------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Meeting audio                                                             | The transcription service you chose in **Settings → Transcription** | While you record (live models), after you stop (after-recording models), and when you re-transcribe or upload audio. Nothing is sent if your model runs on your Mac. |
-| Meeting text: transcript, memos, participant names, your dictionary words | Your selected AI provider (Claude or Codex), through its sign-in    | When Cue writes a title or summary, and when the coach answers, nudges or writes a wrap-up                                                                           |
-| Files from your coach project and knowledge files                         | The provider used by the coach chat                                 | Only the parts the coach reads to answer you                                                                                                                         |
-| Your past notes and contacts                                              | The provider used by the coach chat                                 | Only what the coach looks up to answer you                                                                                                                           |
-| Web searches and web pages                                                | The web                                                             | Only if **Web access** is on and the coach looks something up                                                                                                        |
-| Requests to connectors and tools                                          | The services you turned on in **Settings → AI**                     | Only when the coach uses them                                                                                                                                        |
-| Dictation audio                                                           | Your transcription service                                          | While you dictate, if dictation is on                                                                                                                                |
-| A check for updates                                                       | GitHub, where Cue's releases are published                          | 30 seconds after Cue opens, then every 6 hours                                                                                                                       |
-| AI runtime downloads                                                      | The provider's package host                                         | When Cue needs to set up or update its AI runtime                                                                                                                    |
-| Model downloads                                                           | The site that hosts the model                                       | When you download a transcription model                                                                                                                              |
+| What | Where it goes | When |
+| ---- | ------------- | ---- |
+| The sound of a call, and the names and words to expect | The transcription service you chose | While you record. Not with TinyASR or Apple |
+| A question you dictate | The same service | While you speak it |
+| Transcript, notes, the meeting's title, its calendar entry, your instructions and what the coach remembers | The AI you chose | For the summary, the review, your questions, and when the coach looks for something to suggest |
+| What you add to a question: files, images, past meetings | The AI you chose | When you send it |
+| What the coach reads in your folder, past meetings and tools | The AI you chose | When an answer or a suggestion needs it |
+| Searches and pages it opens | The web | When **The web** is on and it needs something |
+| What it asks your tools | The tools you turned on | When it uses them |
+| A check for a new version, and its download | GitHub | 30 seconds after Cue opens and then every 6 hours. You can turn it off |
+| The download of a transcription language | Hugging Face for TinyASR, Apple for Apple | When you click **Download**. Cue may also fetch a missing part of TinyASR when it opens |
 
-The optional onboarding test recording uses the same capture and transcription path as a meeting. Cue does not start it automatically; you start it from setup. The test note is stored locally and can be deleted from the setup card after recording stops. Remote transcription services receive that audio when selected, just like other recordings.
+Claude Code and Codex are apps of their own. What they and the services keep is up to their makers and your account there.
 
-Existing coach chats keep their original provider when you change the selection in Settings. New chats, summaries and background coaching use your current selection.
+### Keep everything on your Mac
 
-Cue reads your calendar from your Mac. It doesn't connect to Google or iCloud itself. macOS keeps your accounts in sync.
+Choose **TinyASR** or **Apple** in **Settings → Transcription**, and in **Settings → Coach** choose **Other** with a server that runs on your Mac, such as Ollama. Calls, summaries and the coach then work without the internet.
 
-## Does Cue track me?
+## Where it is
 
-No. Cue has no analytics, no usage tracking and no crash reporting. The Claude tools inside Cue run with their own usage reporting turned off.
+| Place | What is in it |
+| ----- | ------------- |
+| `~/Library/Application Support/Cue Native/Meetings` | Your meetings, one folder each. See [The files](meetings.md#the-files) |
+| `~/Library/Application Support/Cue Native/Speech` | The languages of TinyASR |
+| `~/Library/Preferences/com.faltawy.cue-native.plist` | Your settings, with your instructions and what the coach remembers |
+| Your Keychain, as `com.faltawy.cue-native` | Keys, tokens and passwords |
 
-## What stays on your Mac?
+The meetings are not encrypted by Cue. FileVault, in **System Settings → Privacy & Security**, encrypts your whole Mac.
 
-- Notes, memos, summaries and transcripts
-- Recordings, for as long as **Audio file retention** says (in **Settings → Meetings**)
-- Voiceprints from **Remember speakers**. They never leave your Mac, and Cue deletes unnamed ones after 45 days.
-- The coach's chats and settings
-- Your nudge feedback and the category preferences Cue derives from it
-- API keys and tool passwords, in your Mac's Keychain
+The coach reads the folder you gave it and never writes to it. It can't open files there whose names start with `.env`.
 
-Locked notes open only with Touch ID or your Mac password. The coach sees only their titles. Locking hides a note in Cue but doesn't encrypt the file on your disk.
+## Delete it
 
-## Where is my data?
-
-| Folder                                               | What's in it                                                                      |
-| ---------------------------------------------------- | --------------------------------------------------------------------------------- |
-| `~/Library/Application Support/Cue/`                 | Your notes, recordings, settings, search index, downloaded models and coach chats |
-| `~/Library/Application Support/com.hyprnote.stable/` | Coach settings                                                                    |
-| `~/Library/Logs/com.hyprnote.stable/`                | Log files                                                                         |
-| `~/Library/Caches/com.hyprnote.stable/codex/`        | Downloaded Codex runtime, its separate sign-in and conversation state             |
-
-Older versions of Cue used a different folder name. Cue moves your data to the Cue folder the first time you open a newer version.
-
-API keys and tool passwords are in your login Keychain, in items whose names end in `secure-store`.
-
-You can't move the data folder. Exports go to the folder set in **Settings → General → Export location**.
-
-## How do I delete my data?
-
-To delete one note, right-click it in the list or use its **⋯** menu. To delete only a recording, choose **Delete recording** in the Transcript tab menu. To keep recordings for less time, change **Audio file retention**.
+To delete one meeting with its sound, move it to the Trash and empty the Trash.
 
 To delete everything:
 
-1. Quit Cue with ⌘Q.
-2. In Finder, choose **Go → Go to Folder…** and delete these folders:
-   - `~/Library/Application Support/Cue`
-   - `~/Library/Application Support/com.hyprnote.stable`
-   - `~/Library/Logs/com.hyprnote.stable`
-   - `~/Library/Caches/com.hyprnote.stable/codex`
-3. Open the Keychain Access app, search for `secure-store`, and delete the Cue items it finds.
-4. Drag Cue from Applications to the Trash.
-5. Optional: to clear the permissions you gave Cue, open Terminal and run `tccutil reset All com.hyprnote.stable`.
-
-You can't undo this. Export anything you want to keep first.
+1. If **Find meetings in Spotlight** is on in **Settings → General**, turn it off, so that Spotlight forgets them too. Then quit Cue with ⌘Q.
+2. In Finder, choose **Go → Go to Folder…**, paste `~/Library/Application Support`, and move **Cue Native** to the Trash. In `~/Library/Caches`, do the same with **com.faltawy.cue-native**.
+3. Open Terminal and run `defaults delete com.faltawy.cue-native` for the settings, and `tccutil reset All com.faltawy.cue-native` for the permissions.
+4. Open **Keychain Access**, search for `com.faltawy.cue-native`, and delete what it finds.
+5. Move **Cue** from Applications to the Trash.
