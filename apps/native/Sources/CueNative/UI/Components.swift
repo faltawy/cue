@@ -126,6 +126,8 @@ struct Chip: View {
 struct Segmented<Value: Hashable>: View {
   let options: [(value: Value, label: String)]
   @Binding var selection: Value
+  /// The option with something new behind it.
+  var news: Value?
   /// The highlight slides from one option to the next.
   @Namespace private var pill
   @Environment(\.colorScheme) private var scheme
@@ -137,9 +139,11 @@ struct Segmented<Value: Hashable>: View {
         Button {
           selection = option.value
         } label: {
-          Text(option.label).font(.uiMedium).foregroundStyle(selected ? Color.foreground : .mutedForeground).padding(.horizontal, 10).frame(
-            height: 24
-          )
+          HStack(spacing: 6) {
+            Text(option.label).font(.uiMedium).foregroundStyle(selected ? Color.foreground : .mutedForeground)
+            if option.value == news { Circle().fill(Color.primary).frame(width: 6, height: 6).accessibilityLabel("New") }
+          }
+          .padding(.horizontal, 10).frame(height: 24)
           .background {
             if selected {
               RoundedRectangle(cornerRadius: Radius.sm).fill(scheme == .dark ? Color.input : .background).shadow(
