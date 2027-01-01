@@ -125,9 +125,9 @@ private struct TagChrome: ViewModifier {
   }
 }
 
-private struct TagChip: View {
+struct TagChip: View {
   let text: String
-  let chosen: Bool
+  var chosen = false
   let remove: () -> Void
   @State private var hovering = false
 

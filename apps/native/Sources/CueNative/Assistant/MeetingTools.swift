@@ -30,8 +30,8 @@ extension AppModel {
         throw CueError("Nobody here is shown as \(speaker).")
       }
       let old = meeting.names[voice]
-      meeting.names[voice] = name
-      coach.changed("\(speaker) is now \(name)") { meeting.names[voice] = old }
+      self.name(voice, name, in: meeting)
+      coach.changed("\(speaker) is now \(name)") { [weak self] in self?.name(voice, old, in: meeting) }
       return "Done."
     case "add_to_notes":
       let addition = try text("text")

@@ -183,6 +183,9 @@ struct TranscriptView: View {
       if !meeting.audio.isEmpty, !app.isRecording(meeting), mine, app.player.duration > 0 {
         PlayerBar(player: app.player).padding(.horizontal, 16).padding(.top, 10)
       }
+      if let offer {
+        VoiceOffer(voice: offer.shown, name: offer.name, answer: answer).padding(.horizontal, 16).padding(.top, 10).transition(.opacity)
+      }
       if let done = meeting.rewriting {
         EmptyState(
           title: "Writing the transcript again…", text: "\(done.formatted(.percent.precision(.fractionLength(0)))). You can keep using Cue meanwhile."
@@ -216,6 +219,25 @@ struct TranscriptView: View {
         }
       }
     }
+    .motion(.layout, value: offer?.voice)
+    .task(id: meeting.id) { app.compareVoices(in: meeting) }
+  }
+
+  /// The first voice without a name that sounds like someone.
+  private var offer: (voice: String, shown: String, name: String)? {
+    for line in meeting.transcript.lines {
+      if let name = app.voices.suggestion(for: line.voice, in: meeting) { return (line.voice, meeting.name(of: line), name) }
+    }
+    return nil
+  }
+
+  private func answer(_ yes: Bool) {
+    guard let offer else { return }
+    if yes {
+      app.name(offer.voice, offer.name, in: meeting)
+    } else {
+      meeting.declined = (meeting.declined ?? [:]).merging([offer.voice: offer.name]) { $1 }
+    }
   }
 
   /// Who a voice could be: people of this meeting, then those of the others, the latest first.
@@ -232,16 +254,37 @@ struct TranscriptView: View {
       rename: { naming = line.id },
       play: { if mine, app.player.duration > 0 { app.player.play(from: line.start) } },
       naming: naming == line.id
-        ? VoiceName(current: meeting.names[line.voice] ?? "", known: known) { name in
-          if let name { meeting.names[line.voice] = name.isEmpty ? nil : name }
+        ? VoiceName(current: meeting.names[line.voice] ?? "", alike: app.voices.suggestion(for: line.voice, in: meeting), known: known) { name in
+          if let name { app.name(line.voice, name.isEmpty ? nil : name, in: meeting) }
           naming = nil
         } : nil)
+  }
+}
+
+/// Asks whether a voice is who it sounds like.
+private struct VoiceOffer: View {
+  let voice: String
+  let name: String
+  let answer: (Bool) -> Void
+
+  var body: some View {
+    HStack(spacing: 8) {
+      Image(systemName: "person.wave.2").font(.system(size: 12)).foregroundStyle(Color.mutedForeground)
+      Text("\(voice) sounds like \(Text(name).font(.uiMedium)).").font(.ui).foregroundStyle(Color.foreground).lineLimit(1).truncationMode(.middle)
+      Spacer(minLength: 8)
+      Button("Use this name") { answer(true) }.buttonStyle(.cue(.secondary)).fixedSize()
+      IconButton("It's someone else", "xmark") { answer(false) }
+    }
+    .padding(.leading, 12).padding(.trailing, 6).padding(.vertical, 6).background(Color.card, in: .rect(cornerRadius: Radius.md)).outline(
+      .border, Radius.md)
   }
 }
 
 /// Names a voice right where it speaks. Every line of that voice gets the name.
 struct VoiceName: View {
   let current: String
+  /// Who it sounds like.
+  let alike: String?
   let known: (here: [String], elsewhere: [String])
   /// Nil when nothing should change.
   let done: (String?) -> Void
@@ -249,8 +292,8 @@ struct VoiceName: View {
   @State private var menu = MenuWindow()
   @FocusState private var typing: Bool
 
-  init(current: String, known: (here: [String], elsewhere: [String]), done: @escaping (String?) -> Void) {
-    (self.current, self.known, self.done) = (current, known, done)
+  init(current: String, alike: String?, known: (here: [String], elsewhere: [String]), done: @escaping (String?) -> Void) {
+    (self.current, self.alike, self.known, self.done) = (current, alike, known, done)
     _name = State(initialValue: current)
   }
 
@@ -284,7 +327,9 @@ struct VoiceName: View {
       return matches.isEmpty
         ? [] : [.heading(title)] + matches.map { person in MenuItem(title: person, checked: person == current) { finish(person) } }
     }
-    var items = people("In this meeting", known.here) + people("From other meetings", known.elsewhere)
+    var items =
+      people("Sounds like", [alike].compactMap(\.self)) + people("In this meeting", known.here.filter { $0 != alike })
+      + people("From other meetings", known.elsewhere.filter { $0 != alike })
     if searching, !(known.here + known.elsewhere).contains(typed) {
       items += (items.isEmpty ? [] : [.divider]) + [MenuItem(title: "Name them “\(typed)”", symbol: "plus") { finish(typed) }]
     } else if !searching, !current.isEmpty {

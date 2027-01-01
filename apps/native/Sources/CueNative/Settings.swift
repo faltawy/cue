@@ -57,6 +57,7 @@ final class Settings {
     instructions = store.string(forKey: "instructions") ?? ""
     words = store.string(forKey: "words") ?? ""
     memory = store.string(forKey: "memory") ?? ""
+    knowsVoices = store.bool(forKey: "knowsVoices")
     usesCalendar = store.bool(forKey: "usesCalendar")
     notifies = store.bool(forKey: "notifies")
     inSpotlight = store.bool(forKey: "inSpotlight")
@@ -110,6 +111,8 @@ final class Settings {
 
   /// Facts the coach keeps from one meeting to the next, one per line.
   var memory: String { didSet { store.set(memory, forKey: "memory") } }
+  /// Suggests names for voices that were named in an earlier call.
+  var knowsVoices: Bool { didSet { store.set(knowsVoices, forKey: "knowsVoices") } }
   /// Names recordings after the calendar, and tells the coach who is invited.
   var usesCalendar: Bool { didSet { store.set(usesCalendar, forKey: "usesCalendar") } }
   /// Says when a summary is ready.

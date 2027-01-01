@@ -107,6 +107,7 @@ final class Meeting: Identifiable {
     var goal: String?
     var event: Event?
     var project: Project?
+    var declined: [String: String]?
   }
 
   nonisolated let id: String
@@ -116,6 +117,10 @@ final class Meeting: Identifiable {
   var duration: TimeInterval { didSet { changed() } }
   /// Names the user gave to voices.
   var names: [String: String] { didSet { changed() } }
+  /// Names Cue suggested for a voice and the user didn't want.
+  var declined: [String: String]? { didSet { changed() } }
+  /// Who the voices without a name sound like.
+  var resembles: [String: String] = [:]
   var audio: [String] { didSet { changed() } }
   var transcript: Transcript { didSet { if transcript.lines != oldValue.lines { changed() } } }
   var notes: String { didSet { changed() } }
@@ -145,6 +150,7 @@ final class Meeting: Identifiable {
     date = details.date
     duration = details.duration
     names = details.names
+    declined = details.declined
     audio = details.audio
     transcript = Transcript(lines: details.lines)
     intent = details.intent ?? .general
@@ -204,7 +210,7 @@ final class Meeting: Identifiable {
       try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
       let details = Details(
         id: id, title: title, date: date, duration: duration, names: names, audio: audio, lines: transcript.lines, intent: intent, goal: goal,
-        event: event, project: project)
+        event: event, project: project, declined: declined)
       try JSONEncoder().encode(details).write(to: folder.appending(path: "meeting.json"), options: .atomic)
       try Data(notes.utf8).write(to: folder.appending(path: "notes.md"), options: .atomic)
       try Data(summary.utf8).write(to: folder.appending(path: "summary.md"), options: .atomic)
@@ -213,6 +219,12 @@ final class Meeting: Identifiable {
       Log.error("a meeting couldn't be saved", error)
       problem = "Couldn't save this meeting: \(error.localizedDescription)"
     }
+  }
+
+  /// One side's sound, also while it is still being recorded. Meetings from the old Cue have both sides in one file.
+  func recording(of side: Side) -> URL? {
+    let file = "\(side.rawValue).m4a"
+    return audio.contains(file) ? Recording.readable(folder.appending(path: file)) : nil
   }
 
   func forgetAudio() {

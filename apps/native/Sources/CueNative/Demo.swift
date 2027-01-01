@@ -31,6 +31,7 @@ enum Demo {
     settings.instructions = "I sell yearly plans to small companies. Keep it short."
     settings.memory = "I prefer short answers.\nKhaled decides at Noor Trading."
     settings.connectors = Array(connectors.prefix(2))
+    settings.knowsVoices = true
     return settings
   }
 
@@ -53,6 +54,10 @@ enum Demo {
         try? await Task.sleep(for: .seconds(36))  // Right after they asked.
         await app.coach(for: meeting).ask("What did they just ask?")
       }
+    }
+    if words.contains("voices"), let meeting = app.library.meetings.first {
+      // The second person hasn't been named in this one yet.
+      meeting.resembles["them-2"] = meeting.names.removeValue(forKey: "them-2")
     }
     if words.contains("scene") { return DemoScene.show(app, in: window) }
     if words.contains("approval"), let meeting = app.tabs.meeting {

@@ -1,5 +1,4 @@
 import CTinyASR
-import CryptoKit
 import Foundation
 
 /// TinyASR (github.com/dkaraush/tinyasr): small models that listen for one language on this Mac. No key, no cost, and the call
@@ -83,12 +82,8 @@ enum TinySpeech: LocalSpeech {
   private static func fetch(_ files: [(file: String, checksum: String)]) async throws {
     try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
     for (file, checksum) in files where !has(file) {
-      let (packed, response) = try await URLSession.shared.download(from: URL(string: "\(source)/\(file).gz")!)
+      let packed = try await Download.file(URL(string: "\(source)/\(file).gz")!, checksum: checksum)
       defer { try? FileManager.default.removeItem(at: packed) }
-      guard (response as? HTTPURLResponse)?.statusCode == 200 else { throw CueError("the download was refused") }
-      guard SHA256.hash(data: try Data(contentsOf: packed)).map({ String(format: "%02x", $0) }).joined() == checksum else {
-        throw CueError("the file arrived damaged")
-      }
       try await unpack(packed, to: folder.appending(path: file))
     }
   }

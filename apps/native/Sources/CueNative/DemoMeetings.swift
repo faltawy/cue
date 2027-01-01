@@ -46,7 +46,14 @@ extension Demo {
         "# Checkout\n- One page instead of three.\n- The price stays in view the whole way.\n\n# Next Steps\n- **Omar:** a prototype on Friday."
     }
     add("Annual plan with Noor Trading", daysAgo: 0, at: 10, minutes: 2.6) { first($0) }
+    know(["Khaled", "Sara", "Omar", "Maya"])
     return library
+  }
+
+  /// Their voices were learned in earlier calls.
+  static func know(_ people: [String]) {
+    let samples = people.map { Voices.Sample(name: $0, meeting: "", voice: "", print: VoicePrint([])) }
+    try? JSONEncoder().encode(samples).write(to: folder.appending(path: "voices.json"))
   }
 
   private static func first(_ meeting: Meeting) {

@@ -1,11 +1,12 @@
 import AVFAudio
 import Observation
 
-/// Where a recording's sound comes from and what writes it down. The demo and the tests have their own.
+/// Where a recording's sound comes from, what writes it down, and what knows a voice. The demo and the tests have their own.
 struct Hearing {
   var microphone: () -> any SoundSource = { Microphone() }
   var system: () -> any SoundSource = { SystemAudio() }
   var transcriber: (SpeechProvider, SpeechSetup, Side) -> any Transcribing = { $0.transcriber($1, separateSpeakers: $2 == .them) }
+  var voice: Voices.Reader = VoicePrint.read
 }
 
 /// Records one meeting at a time: both sides' audio, transcribed as it goes.

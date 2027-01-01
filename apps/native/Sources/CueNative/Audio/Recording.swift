@@ -20,6 +20,9 @@ final class Recording: @unchecked Sendable {
 
   private static func draft(of url: URL) -> URL { url.deletingPathExtension().appendingPathExtension("aac") }
 
+  /// What can be read of it now.
+  static func readable(_ url: URL) -> URL { FileManager.default.fileExists(atPath: draft(of: url).path) ? draft(of: url) : url }
+
   static func remove(_ url: URL) {
     for file in [url, draft(of: url)] { try? FileManager.default.removeItem(at: file) }
   }

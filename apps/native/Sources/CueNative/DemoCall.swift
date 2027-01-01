@@ -7,7 +7,8 @@ extension Demo {
   static func hearing(_ said: [(side: Side, speaker: Int?, text: String)] = call, wordsPerSecond: Double = 3) -> Hearing {
     Hearing(
       microphone: { MadeUpSound() }, system: { MadeUpSound() },
-      transcriber: { _, _, side in MadeUpSpeech(said, side: side, pace: wordsPerSecond) })
+      transcriber: { _, _, side in MadeUpSpeech(said, side: side, pace: wordsPerSecond) },
+      voice: { _, _ in nil })
   }
 
   static func assistant(_ prompt: String) -> any Assistant { MadeUpAssistant(prompt) }

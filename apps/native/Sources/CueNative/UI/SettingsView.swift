@@ -19,7 +19,7 @@ struct SettingsView: View {
           switch page {
           case .general: GeneralSettings(app: app, settings: app.settings)
           case .appearance: AppearanceSettings(settings: app.settings)
-          case .transcription: TranscriptionSettings(settings: app.settings, people: app.library.people)
+          case .transcription: TranscriptionSettings(app: app, settings: app.settings)
           case .coach: CoachSettings(settings: app.settings)
           case .tools: ToolSettings(app: app, settings: app.settings)
           case .updates: UpdateSettings(app: app, settings: app.settings)
@@ -89,8 +89,8 @@ private struct GeneralSettings: View {
 }
 
 private struct TranscriptionSettings: View {
+  let app: AppModel
   @Bindable var settings: Settings
-  let people: [String]
 
   var body: some View {
     VStack(alignment: .leading, spacing: 8) {
@@ -98,7 +98,50 @@ private struct TranscriptionSettings: View {
       ForEach(SpeechProvider.allCases) { ProviderRow(provider: $0, settings: settings) }
     }
     SettingRow(title: "Names and words", detail: "People, companies and products to spell right.") {
-      TagField(prompt: "For example: Acme, Khaled", known: people, tags: $settings.terms)
+      TagField(prompt: "For example: Acme, Khaled", known: app.library.people, tags: $settings.terms)
+    }
+    VoiceSettings(app: app)
+  }
+}
+
+/// Whether voices are recognised, and whose.
+private struct VoiceSettings: View {
+  let app: AppModel
+  @State private var downloading = false
+
+  var body: some View {
+    VStack(alignment: .leading, spacing: 8) {
+      SettingRow(
+        title: "Recognise voices",
+        detail:
+          "Once you name someone, Cue suggests the name when they are in another call. What it knows of a voice stays on this Mac, and turning this off deletes it.",
+        beside: true
+      ) {
+        if downloading {
+          ProgressView().controlSize(.small)
+        } else {
+          Toggle("Recognise voices", isOn: isOn).toggleStyle(CueSwitch())
+        }
+      }
+      if app.settings.knowsVoices {
+        if app.voices.people.isEmpty {
+          Text("Nobody yet. Click a name in a transcript and type who it is.").font(.label).foregroundStyle(Color.mutedForeground)
+        } else {
+          Flow(spacing: 6) { ForEach(app.voices.people, id: \.self) { name in TagChip(text: name) { app.voices.forget(name) } } }
+        }
+      }
+    }
+  }
+
+  private var isOn: Binding<Bool> {
+    Binding {
+      app.settings.knowsVoices
+    } set: { on in
+      downloading = on
+      Task {
+        await app.knowVoices(on)
+        downloading = false
+      }
     }
   }
 }
