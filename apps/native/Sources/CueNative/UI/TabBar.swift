@@ -31,6 +31,8 @@ struct TabBar: View {
           space = $0
         }
         .onChange(of: tabs.current.id, initial: true) { scroll.scrollTo(tabs.current.id) }
+        // The call takes the first place, and more room.
+        .onChange(of: tabs.held?.id) { scroll.scrollTo(tabs.current.id) }
       }
       .layoutPriority(1)
       NewTabButton(app: app)

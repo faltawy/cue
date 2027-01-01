@@ -38,7 +38,11 @@ enum Demo {
   static func show(_ app: AppModel, in window: NSWindow) {
     let words = CommandLine.arguments
     app.tabs.current.section = section
-    if words.contains("tabs") { app.library.meetings.dropFirst().forEach { app.tabs.open(.meeting($0), apart: true) } }
+    if words.contains("tabs") {
+      let first = app.tabs.current
+      app.library.meetings.dropFirst().prefix(isCall ? 3 : .max).forEach { app.tabs.open(.meeting($0), apart: true) }
+      if isCall { app.tabs.select(first) }
+    }
     if words.contains("blank") { app.tabs.open(.blank, apart: true) }
     if words.contains("settings") { app.openSettings(words.lazy.compactMap(SettingsView.Page.init).first ?? .general) }
     app.next = Event(title: "Trial run with Atlas Coffee", start: .now + 2_400, end: .now + 4_200, people: ["Maya", "Omar"])

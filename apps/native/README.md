@@ -2,11 +2,13 @@
 
 Cue rebuilt in Swift: records a call, shows the live transcript, coaches privately during it, and keeps the notes and summary. No packages; only macOS frameworks, the TinyASR library, and the installed `claude` or `codex` when you choose one of them.
 
+![A call being recorded, with the coach beside the transcript](../../docs/screenshots/call.png)
+
 - `scripts/build-tinyasr` builds the TinyASR library from a fixed version of its source. Needed once, and needs Rust.
 - `scripts/build-app` builds `build/Cue.app`, signed with the certificate named in `git config cue.signingIdentity` (or `CUE_SIGNING_IDENTITY`). Quit the app first.
 - `scripts/package` packs the built app into the disk image and the zip of a release (`docs/RELEASING.md`).
 - `swift run CueNative demo [worst] [summary|notes|transcript|review|tabs|blank|settings [appearance|transcription|coach|tools]|capsule [open] [idle] [problem] [empty] [nudge] [subtitles]|offer|approval] [--light|--dark] [--theme <name>] [--snapshot <png>]` opens made-up meetings, for working on the UI. With `worst`, the longest, shortest and oddest ones (`WorstCase`). `-coachMode seamless` shows the seamless look.
-- `swift run CueNative demo call` plays a whole made-up call: the real recording, transcript, coach and summary, without a microphone, a service or an AI. With `scene` it is shown over a made-up video call, with `ask` the coach is asked something, and `--after <seconds>` says when to take the `--snapshot`.
+- `swift run CueNative demo call` plays a whole made-up call: the real recording, transcript, coach and summary, without a microphone, a service or an AI. With `scene` it is shown over a made-up video call, with `ask` the coach is asked something, and `--after <seconds>` says when to take the `--snapshot`. The pictures in `docs/screenshots` are made this way: `call tabs ask --dark --after 44`, `summary --light`, `call scene open ask --dark -coachMode seamless --after 42`, `call scene open --light --after 57` and `settings appearance --light`.
 - `swift run CueNative transcribe|ask|watch|summarize|coach|rewrite|import …` runs one part without the window. Settings can follow, like `-assistant codex -speech deepgram`; `CUE_KEY` and `CUE_SPEECH_URL` stand in for the saved key and the real service.
 - `swift test`; `xcrun swift-format format -i -r Sources Tests`
 

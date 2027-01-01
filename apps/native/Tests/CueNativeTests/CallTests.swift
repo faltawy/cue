@@ -123,6 +123,16 @@ private final class Asking: SoundSource {
   await app.stop()
 }
 
+@Test @MainActor func aPastMeetingWithOnlyASummaryIsNotRecordedInto() async throws {
+  let app = try app()
+  let old = app.library.add(title: "Imported", at: .now - 7 * 86_400)
+  old.summary = "What was agreed"
+  app.open(old)
+  await app.record()
+  #expect(app.recorder.meeting != nil && app.recorder.meeting?.id != old.id && old.isEmpty)
+  await app.stop()
+}
+
 @Test @MainActor func anAnswerThatComesLateDoesNotBringADeletedMeetingBack() async throws {
   let library = Library(root: FileManager.default.temporaryDirectory.appending(path: UUID().uuidString))
   let meeting = library.add(title: "Plan")

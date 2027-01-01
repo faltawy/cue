@@ -12,6 +12,7 @@ What people notice in each version, newest first. A release takes its notes from
 - The coach no longer misses a question that comes right after its last look at the call.
 - Click a voice in the transcript and type its name right away.
 - Transcribing on this Mac keeps the first sentence when someone speaks at once.
+- Pressing Record with an older, imported meeting open starts a new one and leaves the old one alone.
 - A summary written again can be taken back, and a message about a problem can be closed.
 
 ## 1.0.1

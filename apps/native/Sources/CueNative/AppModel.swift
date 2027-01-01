@@ -150,7 +150,7 @@ final class AppModel {
     await dictation.finish()
     dismissCall()
     guard var setup = await speechSetup() else { return false }
-    let meeting = tabs.meeting.flatMap { $0.isEmpty ? $0 : nil } ?? library.add()
+    let meeting = tabs.meeting.flatMap { $0.isAhead ? $0 : nil } ?? library.add()
     tabs.hold(meeting)
     if settings.usesCalendar, meeting.event == nil { meeting.event = Event.current(in: calendar.today(), at: .now) }
     if meeting.title.isEmpty, let event = meeting.event { meeting.title = event.title }

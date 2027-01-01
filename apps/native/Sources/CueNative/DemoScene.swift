@@ -53,12 +53,12 @@ private struct VideoCall: View {
   private func tile(_ name: String, _ light: Color, _ dark: Color) -> some View {
     LinearGradient(colors: [light, dark], startPoint: .topLeading, endPoint: .bottomTrailing)
       .overlay {
-        Text(name.prefix(1)).font(.system(size: 64, weight: .medium)).foregroundStyle(.white.opacity(0.92)).frame(width: 156, height: 156)
-          .background(.white.opacity(0.14), in: .circle)
-      }
-      .overlay(alignment: .topLeading) {
-        Text(name).font(.system(size: 14, weight: .medium)).foregroundStyle(.white).padding(.horizontal, 10).padding(.vertical, 5)
-          .background(.black.opacity(0.35), in: .rect(cornerRadius: 7)).padding(14)
+        // Together in the middle, where neither the coach nor the subtitles cover them.
+        VStack(spacing: 14) {
+          Text(name.prefix(1)).font(.system(size: 64, weight: .medium)).foregroundStyle(.white.opacity(0.92)).frame(width: 156, height: 156)
+            .background(.white.opacity(0.14), in: .circle)
+          Text(name).font(.system(size: 17, weight: .medium)).foregroundStyle(.white.opacity(0.92))
+        }
       }
       .clipShape(.rect(cornerRadius: 18))
   }

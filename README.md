@@ -2,66 +2,77 @@
 
 <img src="apps/desktop/public/assets/app-icons/stable-light.png" alt="Cue app icon" width="96" />
 
-Cue is a meeting notepad for your Mac with a live coach. It records your meetings without a bot joining the call, writes the transcript and a summary, and gives you a coach on the side of your screen that follows the conversation and tells you what to say next.
+Cue is a meeting notepad for your Mac with a live coach. It records your calls without a bot joining them, writes down what is said as it is said, sums it up when you stop, and tells you what to say when it matters.
 
-Your notes, transcripts and recordings stay on your Mac. There is no Cue account and no Cue server.
+Your meetings are files on your Mac. There is no Cue account and no Cue server.
+
+![A video call with Cue's coach open at the top of the screen, answering "What did they just ask?", and what is said along the bottom like subtitles](docs/screenshots/seamless.jpg)
 
 ## See Cue in action
 
-Keep decisions, next steps, and open questions together. Shown here with a fictional demo meeting.
+Every person, company and word in these pictures is made up.
 
-![Cue's note editor showing a website launch meeting with decisions and next steps](docs/screenshots/meeting-notes.jpg)
+**During the call.** The transcript writes itself, and the coach answers from it and from your past meetings. Look something up in another tab and come back with one click.
+
+![A call being recorded: the transcript on the left, the coach's answer on the right, and three other meetings open in tabs](docs/screenshots/call.png)
+
+**In front of the call.** Keep the coach in a small window that stays on top, or in a bar at the top of the screen with subtitles, as in the first picture. Neither shows up when you share your screen.
+
+![The coach's small window over a video call, suggesting an answer to a question that was just asked](docs/screenshots/small-window.jpg)
+
+**After the call.** A summary with next steps, and how it went.
+
+![The summary of a meeting beside the coach's review of it](docs/screenshots/meeting.png)
 
 <details>
-<summary>Meeting templates</summary>
+<summary>Themes and icons</summary>
 
-Start with a built-in template and tailor the sections to your meeting.
+Light, dark, or whatever your Mac does, in a theme and with an icon you like.
 
-![Cue's template library with the Daily Standup template open](docs/screenshots/templates.jpg)
-
-</details>
-
-<details>
-<summary>Appearance</summary>
-
-Choose a light or dark theme, follow your system, and pick your Dock icon.
-
-![Cue's appearance settings showing theme options and the Cue app icons](docs/screenshots/appearance.jpg)
+![The appearance settings with Cue's icons and themes](docs/screenshots/themes-and-icons.png)
 
 </details>
 
 ## What you need
 
-- A Mac with Apple silicon (M1 or later) running macOS 15 Sequoia or later
-- A Claude subscription or a ChatGPT account with Codex access. Choose either for summaries and the coach.
-- A way to transcribe speech. This can be a free model that runs on your Mac, or an API key from a transcription service you choose.
-
-## Start here
-
-New to Cue? Follow these steps in order. Each takes a minute or two.
-
-1. [Install Cue](#install) and open it.
-2. Allow permissions. Cue asks for the microphone, system audio and Accessibility. → [Permissions](docs/setup.md#allow-permissions)
-3. Connect your calendar (optional) for reminders and automatic recording. → [Calendar](docs/setup.md#connect-your-calendar)
-4. Choose Claude or Codex during setup and sign in, or do it later in **Settings → AI**. → [AI setup](docs/setup.md#choose-your-ai-provider)
-5. Choose how to transcribe. In **Settings → Transcription**, download a model or paste an API key. → [Transcription](docs/setup.md#choose-how-to-transcribe)
-6. Record your first meeting. Press ⇧⌘N, then click **Stop** when you're done. → [Recording](docs/recording.md)
-7. Open the coach with ⇧⌘K and keep it beside your call. → [The coach](docs/coach.md)
+- A Mac with Apple silicon (M1 or later) and macOS 26 Tahoe or later
+- For the summaries and the coach, one of: Claude Code or Codex, installed and signed in, or a key for another AI service
+- For the transcript, one of: a free model that runs on your Mac, or a key for a transcription service
 
 ## Install
 
-1. Download `Cue_<version>_aarch64.dmg` from the [latest release](https://github.com/faltawy/cue/releases/latest).
-2. Open the DMG and drag **Cue** into **Applications**.
-3. Open **Cue** from Applications. macOS may say the developer cannot be verified or Apple cannot check Cue for malicious software. Current builds use a self-signed certificate, not an Apple-issued Developer ID, and are not notarized by Apple.
-4. If you trust the download from this repository, dismiss the warning, open **System Settings → Privacy & Security**, scroll to **Security**, and click **Open Anyway** next to Cue. Confirm **Open** and authenticate if asked. macOS saves an exception for the app.
+1. Open the [releases](https://github.com/faltawy/cue/releases), and download `Cue_<version>_aarch64.dmg` from the newest one. The release GitHub calls "Latest" is the earlier Cue, 0.17.
+2. Open it and drag **Cue** into **Applications**.
+3. Open **Cue**. macOS says it can't check it, because Cue is signed with its own certificate and not one from Apple. If you trust this repository, open **System Settings → Privacy & Security**, scroll to **Security**, and click **Open Anyway**.
 
-If **Open Anyway** is missing, try opening Cue again first. See [First-launch warning](docs/troubleshooting.md#cue-wont-open-the-first-time) for details and Apple’s instructions.
+Newer versions then install from inside Cue, under **Settings → Updates**.
 
-New versions then install from inside Cue. See [Updates](docs/updates.md).
+## Your first call
 
-After an update, macOS may ask for your login password once so the new version can read the keys Cue saved in your Keychain. Enter it and choose **Always Allow**.
+1. In **Settings → Transcription**, download a model or paste a key. In **Settings → Coach**, choose the AI.
+2. Press **Record** (⌘R) when the call begins. macOS asks once for the microphone and for the sound of the Mac.
+3. Ask the coach anything, or wait until it speaks up. ⇧⌘K brings it over whatever you are doing.
+4. Press ⌘R again when the call ends. The summary is there a moment later.
 
-## Guides
+## Get help
+
+Found a problem? [Open an issue](https://github.com/faltawy/cue/issues). [Troubleshooting](docs/troubleshooting.md#report-a-problem) lists what to include.
+
+## Development
+
+### Cue for Mac
+
+`apps/native` is the app, in Swift. Its [README](apps/native/README.md) has how it works and how to build it. To look around with made-up meetings, without a key or a microphone:
+
+```sh
+cd apps/native
+scripts/build-tinyasr     # once, needs Rust
+swift run CueNative demo
+```
+
+### The earlier Cue
+
+Version 0.17 and before. Its guides:
 
 | Guide | What's in it |
 | ----- | ------------ |
@@ -78,20 +89,12 @@ After an update, macOS may ask for your login password once so the new version c
 | [Updates](docs/updates.md) | How updates arrive and what's new |
 | [Troubleshooting](docs/troubleshooting.md) | Fixes for common problems, logs, reporting a bug |
 
-## Get help
-
-Found a problem? [Open an issue](https://github.com/faltawy/cue/issues). [Troubleshooting](docs/troubleshooting.md#report-a-problem) lists what to include.
-
-## Development
-
-### Layout
+Where it lives:
 
 - `apps/desktop`: the Tauri 2 app (React, TypeScript, Vite) and its Rust host in `apps/desktop/src-tauri`.
 - `apps/coach`: the coach, a Bun sidecar compiled into the app bundle. `plugins/coach` starts and talks to it.
 - `crates/*`, `plugins/*`: Rust crates and Tauri plugins the app links.
 - `packages/*`: shared TypeScript packages (UI, editor, database adapters).
-
-### Build and run on macOS
 
 Requirements: macOS 15+, Xcode with the Metal toolchain, Node 22, pnpm (version in `package.json#packageManager`), Bun, Rust (version in `rust-toolchain.toml`) and [process-compose](https://github.com/F1bonacc1/process-compose).
 
