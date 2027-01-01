@@ -37,13 +37,14 @@ enum CommandLineTools {
 
   private static func transcribe(_ url: URL, seconds: Double?) async throws {
     let environment = ProcessInfo.processInfo.environment
-    let (provider, languages, key) = await MainActor.run {
+    let (provider, languages, expected, key) = await MainActor.run {
       let settings = Settings()
-      return (settings.speech, settings.languages, environment["CUE_KEY"] ?? Keys.load(settings.speech.rawValue))
+      return (settings.speech, settings.languages, settings.expected, environment["CUE_KEY"] ?? Keys.load(settings.speech.rawValue))
     }
     for language in languages { try await provider.local?.download(language) }
     let transcriber = provider.transcriber(
-      SpeechSetup(key: key, languages: languages), separateSpeakers: true, endpoint: environment["CUE_SPEECH_URL"].flatMap(URL.init))
+      SpeechSetup(key: key, languages: languages, expected: expected), separateSpeakers: true,
+      endpoint: environment["CUE_SPEECH_URL"].flatMap(URL.init))
     let file = try AVAudioFile(forReading: url)
     let resampler = Resampler()
     transcriber.start()

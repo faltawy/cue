@@ -120,7 +120,7 @@ final class Recorder {
         }
       })
     return { kept, written in
-      do { try recording.write(kept) } catch { NSLog("saving \(side.rawValue) audio failed: \(error)") }
+      do { try recording.write(kept) } catch { Log.error("the sound couldn't be saved", error) }
       transcriber.send(written)
     }
   }

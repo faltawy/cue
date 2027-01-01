@@ -12,7 +12,7 @@ private func events(_ service: any SpeechService, _ messages: [String]) throws -
 
 @Test func wordsTurnFinalWithoutRepeatingAndAPauseEndsTheSentence() throws {
   let seen = try events(
-    Soniox(key: "k", separateSpeakers: true, terms: []),
+    Soniox(key: "k", separateSpeakers: true, terms: [], expected: []),
     [
       #"{"tokens":[{"text":"كم ","is_final":false,"speaker":"1"},{"text":"السعر","is_final":false,"speaker":"1"}]}"#,
       #"{"tokens":[{"text":"كم ","is_final":true,"speaker":"1"},{"text":"السعر؟","is_final":false,"speaker":"1"}]}"#,
@@ -23,7 +23,7 @@ private func events(_ service: any SpeechService, _ messages: [String]) throws -
 
 @Test func anotherPersonStartsANewSentence() throws {
   let seen = try events(
-    Soniox(key: "k", separateSpeakers: true, terms: []),
+    Soniox(key: "k", separateSpeakers: true, terms: [], expected: []),
     [
       #"{"tokens":[{"text":"Hello","is_final":true,"speaker":1},{"text":" Hi","is_final":true,"speaker":2},{"text":"<end>","is_final":true}]}"#
     ])
@@ -47,7 +47,7 @@ private func events(_ service: any SpeechService, _ messages: [String]) throws -
 
 @Test func deepgramWordsKeepTheirSpeaker() throws {
   let seen = try events(
-    Deepgram(key: "k", separateSpeakers: true, terms: []),
+    Deepgram(key: "k", separateSpeakers: true, terms: [], expected: []),
     [
       #"{"type":"Metadata","channel":[0,1]}"#,
       #"{"type":"Results","is_final":false,"speech_final":false,"channel":{"alternatives":[{"transcript":"hello","words":[{"word":"hello","speaker":0}]}]}}"#,
@@ -86,4 +86,26 @@ private func events(_ service: any SpeechService, _ messages: [String]) throws -
   let buffer = try #require(AVAudioPCMBuffer(int16Data: data))
   #expect(buffer.int16Data == data)
   #expect(AVAudioPCMBuffer(int16Data: Data()) == nil)
+}
+
+@Test func servicesAreToldOnlyTheLanguagesTheyKnow() throws {
+  let spoken = ["ar", "ur", "xh"]  // Each service knows one of the last two.
+  #expect(spoken.filter(SpeechProvider.soniox.hints.contains) == ["ar", "ur"])
+  #expect(spoken.filter(SpeechProvider.deepgram.hints.contains) == ["ar", "xh"])
+
+  let soniox = Soniox(key: "secret", separateSpeakers: true, terms: [], expected: ["ar", "ur"])
+  let message = try #require(soniox.hello)
+  let hello = try #require(try JSONSerialization.jsonObject(with: Data(message.utf8)) as? [String: Any])
+  #expect(hello["language_hints"] as? [String] == ["ar", "ur"])
+  let url = try #require(Deepgram(key: "k", separateSpeakers: true, terms: [], expected: ["ar", "xh"]).request.url)
+  let query = try #require(URLComponents(url: url, resolvingAgainstBaseURL: false)?.queryItems)
+  #expect(query.filter { $0.name == "language_hint" }.map(\.value) == ["ar", "xh"])
+}
+
+/// From 15 January 2027 it refuses a key that comes in the first message.
+@Test func sonioxGetsItsKeyWithTheConnection() throws {
+  let soniox = Soniox(key: "secret", separateSpeakers: true, terms: [], expected: [])
+  #expect(soniox.request.value(forHTTPHeaderField: "Authorization") == "Bearer secret")
+  let hello = try #require(soniox.hello)
+  #expect(hello.contains("pcm_s16le") && !hello.contains("secret"))
 }

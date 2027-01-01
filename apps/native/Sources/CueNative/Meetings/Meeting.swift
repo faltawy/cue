@@ -210,6 +210,7 @@ final class Meeting: Identifiable {
       try Data(summary.utf8).write(to: folder.appending(path: "summary.md"), options: .atomic)
       try JSONEncoder().encode(chat).write(to: folder.appending(path: "chat.json"), options: .atomic)
     } catch {
+      Log.error("a meeting couldn't be saved", error)
       problem = "Couldn't save this meeting: \(error.localizedDescription)"
     }
   }
@@ -244,6 +245,7 @@ final class Meeting: Identifiable {
       self.summary = summary
       if self.title.isEmpty, let title { self.title = title }
     } catch {
+      Log.error("the summary failed", error)
       problem = "Couldn't write the summary: \(error.localizedDescription)"
     }
     await assistant.stop()

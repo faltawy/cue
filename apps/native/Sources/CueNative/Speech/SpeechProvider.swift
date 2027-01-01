@@ -34,13 +34,23 @@ enum SpeechProvider: String, CaseIterable, Identifiable {
     }
   }
 
+  /// The codes of the languages it can be told to expect. It writes down the others too, only not as well.
+  var hints: [String] {
+    switch self {
+    case .soniox: Soniox.languages
+    case .deepgram: Deepgram.languages
+    case .elevenLabs, .tiny, .mac: []
+    }
+  }
+
   /// `endpoint` sends it to another host, for checking against a stand-in server.
   func transcriber(_ setup: SpeechSetup, separateSpeakers: Bool, endpoint: URL? = nil) -> any Transcribing {
-    let (key, terms) = (setup.key, setup.terms)
+    // One it doesn't know can make it refuse the call.
+    let (key, terms, expected) = (setup.key, setup.terms, setup.expected.filter(hints.contains))
     let service: any SpeechService
     switch self {
-    case .soniox: service = Soniox(key: key, separateSpeakers: separateSpeakers, terms: terms)
-    case .deepgram: service = Deepgram(key: key, separateSpeakers: separateSpeakers, terms: terms)
+    case .soniox: service = Soniox(key: key, separateSpeakers: separateSpeakers, terms: terms, expected: expected)
+    case .deepgram: service = Deepgram(key: key, separateSpeakers: separateSpeakers, terms: terms, expected: expected)
     case .elevenLabs: service = ElevenLabs(key: key, terms: terms)
     case .tiny: return TinyTranscriber(languages: setup.languages, terms: terms)
     case .mac: return MacTranscriber(language: setup.languages.first ?? .current, terms: terms)
@@ -53,8 +63,10 @@ struct SpeechSetup: Sendable {
   var key = ""
   /// Names and words to expect.
   var terms: [String] = []
-  /// Only for the ones on this Mac; the services hear every language.
+  /// For the ones on this Mac, which hear no others.
   var languages = [Locale.current]
+  /// For the services.
+  var expected: [String] = []
 }
 
 enum SpeechSignal: Equatable {

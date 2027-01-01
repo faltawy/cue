@@ -32,6 +32,11 @@ final class Settings {
     icon = store.string(forKey: "icon").flatMap(AppIcon.init) ?? .cue
     ownIcon = store.data(forKey: "ownIcon")
     speech = store.string(forKey: "speech").flatMap(SpeechProvider.init) ?? .soniox
+    expected =
+      store.stringArray(forKey: "expected")
+      ?? (store.stringArray(forKey: "languages") ?? Locale.preferredLanguages).compactMap {
+        Locale(identifier: $0).language.languageCode?.identifier
+      }
     languages = (store.stringArray(forKey: "languages") ?? Locale.preferredLanguages).map { Locale(identifier: $0) }
     hidden = store.object(forKey: "hidden") as? Bool ?? true
     assistant = store.string(forKey: "assistant").flatMap(AssistantProvider.init) ?? .claude
@@ -69,6 +74,8 @@ final class Settings {
   /// A finished icon made from the user's picture, as a PNG.
   var ownIcon: Data? { didSet { store.set(ownIcon, forKey: "ownIcon") } }
   var speech: SpeechProvider { didSet { store.set(speech.rawValue, forKey: "speech") } }
+  /// The codes of the languages a service is told to expect.
+  var expected: [String] { didSet { store.set(expected, forKey: "expected") } }
   /// What people speak, for transcription on this Mac.
   var languages: [Locale] { didSet { store.set(languages.map(\.identifier), forKey: "languages") } }
   var assistant: AssistantProvider { didSet { store.set(assistant.rawValue, forKey: "assistant") } }
@@ -125,7 +132,7 @@ final class Settings {
 
   var iconImage: NSImage { icon.image(theme: look, picture: ownIcon) }
 
-  var speechSetup: SpeechSetup { SpeechSetup(key: Keys.load(speech.rawValue), terms: terms, languages: languages) }
+  var speechSetup: SpeechSetup { SpeechSetup(key: Keys.load(speech.rawValue), terms: terms, languages: languages, expected: expected) }
 
   var model: String {
     get { models[assistant.rawValue] ?? (assistant == .claude ? "sonnet" : "") }
@@ -206,7 +213,7 @@ final class Settings {
     decoder.keyDecodingStrategy = .convertFromSnakeCase
     let old: Old
     do { old = try decoder.decode(Old.self, from: data) } catch {
-      NSLog("couldn't read the first Cue's coach settings: \(error)")
+      Log.error("the first Cue's coach settings can't be read", error)
       return
     }
     store.set(true, forKey: "adopted")

@@ -2,7 +2,9 @@ import Foundation
 
 struct CueError: LocalizedError {
   let errorDescription: String?
-  init(_ message: String) { errorDescription = message }
+  /// Where it was thrown, which is all the log says about it.
+  let place: String
+  init(_ message: String, file: StaticString = #fileID, line: UInt = #line) { (errorDescription, place) = (message, "\(file):\(line)") }
 }
 
 /// Something the assistant looked up or changed on the way to its answer.

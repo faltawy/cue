@@ -54,7 +54,7 @@ final class AppModel {
 
   func completeSpeech() {
     Task {
-      do { try await TinySpeech.completeDownloads() } catch { NSLog("the language detector didn't arrive: \(error)") }
+      do { try await TinySpeech.completeDownloads() } catch { Log.error("the language detector didn't arrive", error) }
     }
   }
 
@@ -65,7 +65,7 @@ final class AppModel {
       toolbox: { [settings, weak self] in
         guard var toolbox = settings.toolbox(for: meeting.project) else { return nil }
         do { if let own = try await self?.tools.server(for: meeting.id) { toolbox.servers.append(own) } } catch {
-          NSLog("the coach's own tools are off: \(error)")
+          Log.error("the coach's own tools are off", error)
         }
         return toolbox
       },
@@ -165,6 +165,7 @@ final class AppModel {
       return true
     } catch {
       tabs.release()
+      Log.error("the recording didn't start", error)
       meeting.problem = error.localizedDescription
       return false
     }

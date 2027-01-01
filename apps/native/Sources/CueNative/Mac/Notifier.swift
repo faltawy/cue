@@ -18,7 +18,7 @@ final class Notifier: NSObject, UNUserNotificationCenterDelegate {
     content.body = title.isEmpty ? "Click to read it." : "The summary is ready."
     content.userInfo = ["meeting": meeting]
     UNUserNotificationCenter.current().add(UNNotificationRequest(identifier: meeting, content: content, trigger: nil)) { error in
-      if let error { NSLog("notification: \(error.localizedDescription)") }
+      if let error { Log.error("the notification wasn't shown", error) }
     }
   }
 

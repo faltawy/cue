@@ -275,7 +275,7 @@ final class Coach {
       return nudge
     } catch {
       await watcher.stop()
-      NSLog("the coach couldn't check the call: \(error.localizedDescription)")
+      Log.error("the coach couldn't check the call", error)
       return nil
     }
   }

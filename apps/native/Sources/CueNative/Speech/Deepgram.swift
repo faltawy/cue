@@ -1,18 +1,23 @@
 import Foundation
 
 struct Deepgram: SpeechService {
+  static let languages = """
+    af ar be bg bn bs ca cs da de el en es et fa fi fr gl gu he hi hr hu id it ja kn ko lt lv mk mr ms nl no pl pt ro ru sk sl sr sv ta te th tl \
+    tr uk vi xh zh zu
+    """.components(separatedBy: " ")
+
   let request: URLRequest
   let keepAlive = Frame.string(#"{"type":"KeepAlive"}"#)
   let finish = Frame.string(#"{"type":"CloseStream"}"#)
   private var sentences = SentenceBuilder()
 
-  init(key: String, separateSpeakers: Bool, terms: [String]) {
+  init(key: String, separateSpeakers: Bool, terms: [String], expected: [String]) {
     var query = [
-      ("model", "nova-3"), ("language", "multi"), ("language_hint", "ar"), ("language_hint", "en"), ("encoding", "linear16"),
+      ("model", "nova-3"), ("language", "multi"), ("encoding", "linear16"),
       ("sample_rate", "16000"), ("channels", "1"), ("interim_results", "true"), ("smart_format", "true"), ("endpointing", "300"),
     ]
     if separateSpeakers { query.append(("diarize_model", "latest")) }
-    query += terms.map { ("keyterm", $0) }
+    query += expected.map { ("language_hint", $0) } + terms.map { ("keyterm", $0) }
     var request = URLRequest(url: Self.url("wss://api.deepgram.com/v1/listen", query))
     request.setValue("Token \(key)", forHTTPHeaderField: "Authorization")
     self.request = request
