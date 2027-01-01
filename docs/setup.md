@@ -22,7 +22,7 @@ With TinyASR or Apple, add the language you speak in calls and click **Download*
 
 ### Calls in more than one language
 
-The services hear by themselves which language is spoken. Soniox and Deepgram are told to expect Arabic and English. TinyASR also hears it by itself, among the languages you added. With Apple you choose one.
+The services hear by themselves which language is spoken. For Soniox and Deepgram, add what people speak in your calls under **Languages**: they get more of it right, and still write down the others. TinyASR hears only the languages you added. With Apple you choose one.
 
 ### Names and words
 

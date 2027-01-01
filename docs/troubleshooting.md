@@ -43,7 +43,7 @@ After the call, [write the transcript again](recording.md#write-the-transcript-a
 
 ## The transcript is in the wrong language, or full of mistakes
 
-- With TinyASR or Apple, check the languages in **Settings → Transcription**. The services get more words right, above all in a call with several languages.
+- Check the languages in **Settings → Transcription**. The services get more words right, above all in a call with several languages.
 - Add names under **Names and words**.
 - [Write the transcript again](recording.md#write-the-transcript-again) for a call you already had.
 
@@ -81,5 +81,12 @@ Cue keeps its keys in your Keychain, and macOS may ask before a new version can 
 - The version of Cue, from **Settings → Updates**, and of macOS
 - What you did, what you expected, and what happened
 - What Cue said about it, word for word or as a picture
+- What Cue wrote in the Mac's log. Run this in Terminal within an hour and copy what it prints:
+
+  ```sh
+  /usr/bin/log show --last 1h --predicate 'subsystem == "com.faltawy.cue-native"'
+  ```
+
+  It has what failed and when, and nothing from your meetings.
 
 Anyone can read an issue. Take out names and anything else private first, from pictures too.

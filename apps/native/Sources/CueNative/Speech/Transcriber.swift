@@ -88,6 +88,7 @@ private actor SpeechStream {
         }
       } catch {
         guard socket === self.socket else { return }
+        Log.error("the transcription service hung up", error)
         // A wrong key can also be turned away before the connection opens.
         if let status = (socket.response as? HTTPURLResponse)?.statusCode, (400..<500).contains(status), status != 408, status != 429 {
           return refuse([401, 403].contains(status) ? "the key wasn't accepted" : "the connection was refused (\(status))")

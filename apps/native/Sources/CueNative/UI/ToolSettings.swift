@@ -127,7 +127,7 @@ struct ToolSettings: View {
   }
 
   private func remove(_ server: ToolServer) {
-    do { try Keys.save("", for: ToolServer.account(server.name)) } catch { NSLog("the secret of a removed tool is still in the Keychain: \(error)") }
+    do { try Keys.save("", for: ToolServer.account(server.name)) } catch { Log.error("the secret of a removed tool is still in the Keychain", error) }
     settings.servers.removeAll { $0.name == server.name }
   }
 }

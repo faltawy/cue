@@ -18,7 +18,7 @@ final class Library {
     let folders = (try? FileManager.default.contentsOfDirectory(at: root, includingPropertiesForKeys: nil)) ?? []
     meetings = folders.compactMap {
       do { return try Meeting(folder: $0) } catch {
-        NSLog("skipping \($0.lastPathComponent): \(error)")
+        Log.error("a meeting can't be read", error)
         return nil
       }
     }

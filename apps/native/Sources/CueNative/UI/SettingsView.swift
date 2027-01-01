@@ -130,6 +130,7 @@ private struct ProviderRow: View {
             LocalLanguagePicker(speech: local, chosen: $settings.languages).id(provider)
           } else {
             KeyField(account: provider.rawValue)
+            if !provider.hints.isEmpty { ExpectedLanguages(provider: provider, chosen: $settings.expected) }
             Text("The call's audio goes to \(provider.name) and nowhere else. The key stays in your Keychain.").font(.label).foregroundStyle(
               Color.mutedForeground)
           }
@@ -137,6 +138,31 @@ private struct ProviderRow: View {
       }
     }
     .padding(12).background(Color.card, in: .rect(cornerRadius: Radius.xl)).outline(selected ? .primary : .border, Radius.xl)
+  }
+}
+
+/// The languages a service should expect. It may be told none.
+private struct ExpectedLanguages: View {
+  let provider: SpeechProvider
+  @Binding var chosen: [String]
+
+  var body: some View {
+    SettingRow(title: "Languages", detail: "What people speak in your calls. Others are written down too, only less well.") {
+      TagField(
+        prompt: "Add a language", known: provider.hints.map(name).sorted { $0.localizedStandardCompare($1) == .orderedAscending }, anything: false,
+        tags: names)
+    }
+  }
+
+  private func name(_ code: String) -> String { Locale.current.localizedString(forLanguageCode: code) ?? code }
+
+  private var names: Binding<[String]> {
+    Binding {
+      chosen.filter(provider.hints.contains).map(name)
+    } set: { names in
+      // Another service may know the ones this one doesn't.
+      chosen = names.compactMap { one in provider.hints.first { name($0) == one } } + chosen.filter { !provider.hints.contains($0) }
+    }
   }
 }
 

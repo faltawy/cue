@@ -77,7 +77,7 @@ final class Updates {
       app = try await Self.fetch(new.version, from: new.download)
       state = .ready(new.version)
     } catch {
-      NSLog("the update failed: \(error)")
+      Log.error("the update failed", error)
       state = .failed(error.localizedDescription)
     }
   }
@@ -104,7 +104,7 @@ final class Updates {
       try opener.run()
       NSApp.terminate(nil)
     } catch {
-      NSLog("the update couldn't be installed: \(error)")
+      Log.error("the update couldn't be installed", error)
       state = .failed("Couldn't replace Cue. Move it to Applications, then try again.")
     }
   }

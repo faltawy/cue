@@ -23,7 +23,7 @@ final class Microphone: SoundSource {
     observer = NotificationCenter.default.addObserver(forName: .AVAudioEngineConfigurationChange, object: engine, queue: .main) { [weak self] _ in
       guard let self else { return }
       engine.inputNode.removeTap(onBus: 0)
-      do { try tap(onBuffer) } catch { NSLog("microphone restart failed: \(error)") }
+      do { try tap(onBuffer) } catch { Log.error("the microphone didn't start again", error) }
     }
   }
 

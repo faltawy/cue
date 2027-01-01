@@ -26,6 +26,6 @@ enum Spotlight {
   }
 
   private static func report(_ error: Error?) {
-    if let error { NSLog("Spotlight: \(error.localizedDescription)") }
+    if let error { Log.error("Spotlight didn't take a change", error) }
   }
 }

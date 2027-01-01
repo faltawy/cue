@@ -2,6 +2,12 @@
 
 What people notice in each version, newest first. A release takes its notes from here.
 
+## 1.1.1
+
+- Choose which languages a transcription service should expect, under Settings, Transcription. Until now it was always Arabic and English.
+- One of the transcription services stops accepting the way earlier versions sign in on 15 January 2027. This version uses the new way, and the service's newer model.
+- When something goes wrong, Cue leaves a readable trace in the Mac's log that you can send with a report. It never has anything from your meetings.
+
 ## 1.1.0
 
 - Open several meetings at once, in tabs. Hold ⌘ while you click a meeting, or press ⌘T for a new tab and type part of its name.

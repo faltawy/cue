@@ -23,6 +23,6 @@ final class HotKey {
     Self.actions[id] = action
     let status = RegisterEventHotKey(
       UInt32(code), UInt32(modifiers), EventHotKeyID(signature: 0x4375_654E, id: id), GetApplicationEventTarget(), 0, &key)
-    if status != noErr { NSLog("another app already uses the coach's shortcut (error \(status))") }
+    if status != noErr { Log.error("another app already uses the coach's shortcut", NSError(domain: NSOSStatusErrorDomain, code: Int(status))) }
   }
 }

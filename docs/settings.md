@@ -29,6 +29,7 @@ Open the settings with ⌘, or the gear above the list of meetings. They open in
 | Setting | What it does |
 | ------- | ------------ |
 | Provider | What turns the call into text, with its key or its languages. See [Choose how to transcribe](setup.md#choose-how-to-transcribe) |
+| Languages | What people speak in your calls. With Soniox and Deepgram a hint, with TinyASR and Apple the only ones they hear |
 | Names and words | What to spell right |
 
 ## Coach

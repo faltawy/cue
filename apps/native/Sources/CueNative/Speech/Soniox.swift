@@ -1,18 +1,27 @@
 import Foundation
 
 struct Soniox: SpeechService {
-  let request = URLRequest(url: URL(string: "wss://stt-rt.soniox.com/transcribe-websocket")!)
+  static let languages = """
+    af ar az be bg bn bs ca cs cy da de el en es et eu fa fi fr gl gu he hi hr hu id is it ja kk kn ko lt lv mk ml mr ms nl no pa pl pt ro ru sk \
+    sl sq sr su sv sw ta te th tl tr uk ur uz vi zh
+    """.components(separatedBy: " ")
+
+  let request: URLRequest
   let hello: String?
   let keepAlive = Frame.string(#"{"type":"keepalive"}"#)
   let finish = Frame.string("")
   private var sentences = SentenceBuilder()
 
-  init(key: String, separateSpeakers: Bool, terms: [String]) {
-    let config: [String: Any] = [
-      "api_key": key, "model": "stt-rt-v5", "audio_format": "pcm_s16le", "sample_rate": 16_000, "num_channels": 1,
-      "language_hints": ["ar", "en"], "enable_endpoint_detection": true, "enable_speaker_diarization": separateSpeakers,
+  init(key: String, separateSpeakers: Bool, terms: [String], expected: [String]) {
+    var request = URLRequest(url: URL(string: "wss://stt-rt.soniox.com/transcribe-websocket")!)
+    request.setValue("Bearer \(key)", forHTTPHeaderField: "Authorization")
+    self.request = request
+    var config: [String: Any] = [
+      "model": "stt-rt-v6", "audio_format": "pcm_s16le", "sample_rate": 16_000, "num_channels": 1,
+      "enable_endpoint_detection": true, "enable_speaker_diarization": separateSpeakers,
       "context": ["terms": terms],
     ]
+    if !expected.isEmpty { config["language_hints"] = expected }
     hello = (try? JSONSerialization.data(withJSONObject: config)).map { String(decoding: $0, as: UTF8.self) }
   }
 
