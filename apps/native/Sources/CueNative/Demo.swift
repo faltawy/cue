@@ -1,11 +1,11 @@
 import SwiftUI
 
-/// `CueNative demo [worst] [summary|notes|transcript|review|settings [appearance|transcription|coach|tools]|capsule [open] [idle] [problem] [empty] [nudge] [subtitles]|offer|approval] [--light|--dark] [--theme <name>] [--snapshot <png>] [-coachMode seamless]`: made-up meetings, for working on the UI.
+/// `CueNative demo [worst] [summary|notes|transcript|review|settings [appearance|transcription|coach|tools]|capsule [open] [idle] [problem] [empty] [nudge] [subtitles]|offer|approval|tabs|blank] [--light|--dark] [--theme <name>] [--snapshot <png>] [-coachMode seamless]`: made-up meetings, for working on the UI.
 @MainActor
 enum Demo {
   nonisolated static let isOn = CommandLine.arguments.contains("demo")
 
-  static var tab: MeetingView.Tab? {
+  static var section: MeetingView.Section? {
     let words = CommandLine.arguments
     return words.contains("notes") ? .notes : words.contains("transcript") ? .transcript : words.contains("summary") ? .summary : nil
   }
@@ -109,9 +109,12 @@ enum Demo {
   /// Opens the settings, or shows the small window in place of the main one.
   static func show(_ app: AppModel, in window: NSWindow) {
     let words = CommandLine.arguments
-    if words.contains("settings") { app.settingsPage = words.lazy.compactMap(SettingsView.Page.init).first ?? .general }
+    app.tabs.current.section = section
+    if words.contains("tabs") { app.library.meetings.dropFirst().forEach { app.tabs.open(.meeting($0), apart: true) } }
+    if words.contains("blank") { app.tabs.open(.blank, apart: true) }
+    if words.contains("settings") { app.openSettings(words.lazy.compactMap(SettingsView.Page.init).first ?? .general) }
     app.next = Event(title: "Design review", start: .now + 2_400, end: .now + 4_200, people: ["Sara", "Omar"])
-    if words.contains("approval"), let meeting = app.library.selected {
+    if words.contains("approval"), let meeting = app.tabs.meeting {
       Task {
         let details = words.contains("worst") ? WorstCase.details : "Start: 12 January, 10:00\nTitle: Kickoff with Noor Trading\nWith: Khaled"
         await app.coach(for: meeting).approve("Calendar: create event", details)

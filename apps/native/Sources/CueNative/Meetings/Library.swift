@@ -9,7 +9,6 @@ final class Library {
     var seen = Set<String>()
     return Array(meetings.flatMap(\.people).filter { seen.insert($0).inserted }.prefix(40))
   }
-  var selected: Meeting?
   let root: URL
 
   static var defaultRoot: URL { URL.applicationSupportDirectory.appending(path: "Cue Native/Meetings") }
@@ -24,7 +23,6 @@ final class Library {
       }
     }
     sort()
-    selected = meetings.first
   }
 
   func add(title: String = "", at date: Date = .now) -> Meeting {
@@ -33,7 +31,6 @@ final class Library {
     meeting.save()
     meetings.append(meeting)
     sort()
-    selected = meeting
     return meeting
   }
 
@@ -43,7 +40,6 @@ final class Library {
     var place: NSURL?
     try FileManager.default.trashItem(at: meeting.folder, resultingItemURL: &place)
     meetings.removeAll { $0.id == meeting.id }
-    if selected?.id == meeting.id { selected = meetings.first }
     return place as URL?
   }
 
@@ -51,7 +47,6 @@ final class Library {
     try FileManager.default.moveItem(at: trash, to: meeting.folder)
     meetings.append(meeting)
     sort()
-    selected = meeting
   }
 
   func importFromCue() throws -> Int {
@@ -59,7 +54,6 @@ final class Library {
     let added = try CueImport(into: root).run(skipping: known).map { try Meeting(folder: $0) }
     meetings += added
     sort()
-    selected = selected ?? meetings.first
     return added.count
   }
 

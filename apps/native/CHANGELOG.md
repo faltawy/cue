@@ -2,6 +2,13 @@
 
 What people notice in each version, newest first. A release takes its notes from here.
 
+## 1.1.0
+
+- Open several meetings at once, in tabs. Hold ⌘ while you click a meeting, or press ⌘T for a new tab and type part of its name.
+- During a call, the call keeps the first tab with its time, and every other meeting opens beside it. One click, or ⌘1, takes you back.
+- A tab keeps your place: where you were reading, and the question you were typing. ⌘W closes one, ⇧⌘T brings it back, and they are all there the next time you open Cue.
+- Settings open in a tab too, so your meetings stay in reach.
+
 ## 1.0.1
 
 - Settings have tabs at the top instead of a second sidebar.

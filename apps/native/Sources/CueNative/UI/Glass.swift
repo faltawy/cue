@@ -31,6 +31,11 @@ extension View {
   /// Level with the window's buttons, and with the header of the page beside it.
   func panelHeader() -> some View { frame(height: 36).padding(.horizontal, 8).padding(.bottom, 8) }
 
+  /// The top of a page. Under the tabs it has no line, because theirs is the edge.
+  @ViewBuilder func pageHeader(_ tabs: Tabs) -> some View {
+    if tabs.several { frame(height: 52) } else { frame(height: 52).hairline(.bottom) }
+  }
+
   /// Themes keep the chosen row close to the panel's colour, too close to see on glass, so it gets a little ink as well.
   func sidebarRow(selected: Bool, hovering: Bool) -> some View {
     background {

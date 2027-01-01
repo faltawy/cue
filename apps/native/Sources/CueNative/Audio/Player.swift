@@ -4,6 +4,7 @@ import Observation
 /// Plays a meeting back; both sides' files play together.
 @MainActor @Observable
 final class Player {
+  private(set) var meeting: Meeting?
   private(set) var playing = false
   private(set) var time: TimeInterval = 0
   private(set) var duration: TimeInterval = 0
@@ -12,6 +13,7 @@ final class Player {
 
   func load(_ meeting: Meeting) {
     pause()
+    self.meeting = meeting
     players = meeting.audio.compactMap { try? AVAudioPlayer(contentsOf: meeting.folder.appending(path: $0)) }
     (time, duration) = (0, players.map(\.duration).max() ?? 0)
   }

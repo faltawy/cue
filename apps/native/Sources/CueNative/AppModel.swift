@@ -4,6 +4,7 @@ import Observation
 @MainActor @Observable
 final class AppModel {
   let library: Library
+  let tabs: Tabs
   let settings: Settings
   let recorder = Recorder()
   let player = Player()
@@ -12,16 +13,12 @@ final class AppModel {
   var showsCoach = true
   /// Something that isn't about one meeting.
   var notice: String?
-  /// The settings take the window while this is set.
-  var settingsPage: SettingsView.Page?
   var capsuleOpen = false
   /// Whether the user wants the small window. Nil leaves it to Cue: there during a recording, while Cue isn't in front.
   private(set) var floats: Bool?
   /// The suggestion the small window shows, until it is too old to use.
   var freshNudge: UUID?
   @ObservationIgnored var openMain: (() -> Void)?
-  /// The moment the open meeting's transcript should show.
-  var jump: TimeInterval?
   @ObservationIgnored private var detector = CallDetector()
   private(set) var callOffer: String?
   private(set) var callEnded = false
@@ -34,9 +31,11 @@ final class AppModel {
   private(set) var undoable: (id: UUID, text: String, undo: () -> Void)?
   @ObservationIgnored private lazy var tools = CoachTools { [weak self] in try await self?.use(tool: $1, in: $0, $2) ?? "" }
 
-  init(library: Library, settings: Settings? = nil) {
+  init(library: Library, settings: Settings? = nil, store: UserDefaults? = nil) {
     let settings = settings ?? Settings()
     (self.library, self.settings) = (library, settings)
+    tabs = Tabs(library: library, store: store)
+    tabs.left = { [weak self] in self?.left($0) }
     recorder.onLine = { [weak self] line in
       guard let self, settings.nudges, let meeting = recorder.meeting else { return }
       Task {
@@ -76,23 +75,37 @@ final class AppModel {
   }
 
   func openSettings(_ page: SettingsView.Page) {
-    settingsPage = page
+    tabs.open(.settings(page), apart: true)
     openMain?()
   }
 
-  /// The next question uses what was changed.
-  func closeSettings() {
-    guard settingsPage != nil else { return }
-    (settingsPage, notice) = (nil, nil)
+  /// Typing stops with the page, and the next question uses what was changed in the settings.
+  private func left(_ page: Tab.Page) {
+    NSApp?.mainWindow?.makeFirstResponder(nil)
+    if dictation.listening { Task { await dictation.finish() } }
+    guard case .settings = page else { return }
+    notice = nil
     coachChanged()
+  }
+
+  /// In the open tab, or in a new one with ⌘ held, as in a browser.
+  func open(_ meeting: Meeting) {
+    let click = NSApp?.currentEvent.map { $0.type == .leftMouseUp && $0.modifierFlags.contains(.command) }
+    tabs.open(.meeting(meeting), apart: click ?? false)
+  }
+
+  /// The coach beside a meeting.
+  func showCoach() {
+    if tabs.current.meeting == nil, let meeting = tabs.meeting ?? library.meetings.first { tabs.open(.meeting(meeting), apart: true) }
+    showsCoach = true
+    openMain?()
   }
 
   /// Shows the moment a coach's card points at, like 12:05.
   func show(_ time: String, in meeting: Meeting) {
     guard let seconds = Line.seconds(time) else { return }
-    closeSettings()
-    library.selected = meeting
-    jump = seconds
+    let tab = tabs.open(.meeting(meeting))
+    (tab.section, tab.jump) = (.transcript, seconds)
     openMain?()
   }
 
@@ -104,7 +117,7 @@ final class AppModel {
   }
 
   /// The meeting the small window is about.
-  var floating: Meeting? { recorder.meeting ?? (floats == nil ? nil : library.selected) }
+  var floating: Meeting? { recorder.meeting ?? (floats == nil ? nil : tabs.meeting) }
 
   func news(in meeting: Meeting) -> News {
     let approval = coach(for: meeting).approvals.first
@@ -116,7 +129,7 @@ final class AppModel {
   }
 
   func float() {
-    if recorder.meeting == nil, library.selected == nil { library.selected = library.meetings.first ?? library.add() }
+    if recorder.meeting == nil, tabs.meeting == nil { tabs.open(.meeting(library.meetings.first ?? library.add()), apart: true) }
     (floats, capsuleOpen) = (true, true)
   }
 
@@ -132,7 +145,8 @@ final class AppModel {
     await dictation.finish()
     dismissCall()
     guard var setup = await speechSetup() else { return false }
-    let meeting = library.selected.flatMap { $0.isEmpty ? $0 : nil } ?? library.add()
+    let meeting = tabs.meeting.flatMap { $0.isEmpty ? $0 : nil } ?? library.add()
+    tabs.hold(meeting)
     if settings.usesCalendar, meeting.event == nil { meeting.event = Event.current(in: calendar.today(), at: .now) }
     if meeting.title.isEmpty, let event = meeting.event { meeting.title = event.title }
     setup.terms += meeting.event?.people ?? []
@@ -144,6 +158,7 @@ final class AppModel {
       if floats == false { floats = nil }
       return true
     } catch {
+      tabs.release()
       meeting.problem = error.localizedDescription
       return false
     }
@@ -189,8 +204,9 @@ final class AppModel {
   func stop() async {
     guard let meeting = recorder.meeting else { return }
     await recorder.stop()
+    tabs.release()
     (floats, capsuleOpen, freshNudge) = (floats ?? false, false, nil)
-    if library.selected?.id == meeting.id { player.load(meeting) }
+    if tabs.current.meeting?.id == meeting.id || player.meeting?.id == meeting.id { player.load(meeting) }
     coach(for: meeting).settingsChanged()
     Task {
       await summarize(meeting)
@@ -236,8 +252,14 @@ final class AppModel {
     coaches.removeValue(forKey: meeting.id)?.reset()
     Spotlight.remove(meeting.id)
     do {
-      guard let place = try library.delete(meeting) else { return }
-      offerUndo("Moved to Trash") { [weak self] in self?.restore(meeting, from: place) }
+      let place = try library.delete(meeting)
+      let (open, several) = (tabs.tab(of: meeting) != nil, tabs.several)
+      tabs.forget(meeting, next: library.meetings.first)
+      guard let place else { return }
+      offerUndo("Moved to Trash") { [weak self] in
+        self?.restore(meeting, from: place)
+        if open { self?.tabs.open(.meeting(meeting), apart: several) }
+      }
     } catch { notice = "Couldn't delete it: \(error.localizedDescription)" }
   }
 
@@ -266,6 +288,7 @@ final class AppModel {
   func importFromCue() {
     do {
       let count = try library.importFromCue()
+      if tabs.current.isBlank, !tabs.several, let latest = library.meetings.first { open(latest) }
       notice = count == 0 ? "Everything in Cue is already here." : "Imported \(count) meetings from Cue."
     } catch {
       notice = error.localizedDescription
@@ -277,8 +300,7 @@ final class AppModel {
   /// From Spotlight or a notification.
   func open(_ id: String) {
     guard let meeting = library.meetings.first(where: { $0.id == id }) else { return }
-    closeSettings()
-    library.selected = meeting
+    open(meeting)
     openMain?()
   }
 

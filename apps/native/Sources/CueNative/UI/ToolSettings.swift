@@ -24,7 +24,7 @@ struct ToolSettings: View {
         HStack(spacing: 12) {
           Text("\(settings.assistant.name) can't use tools. Claude and Codex can.").font(.ui).foregroundStyle(Color.foreground)
           Spacer()
-          Button("Change the agent") { app.settingsPage = .coach }.buttonStyle(.cue(.secondary))
+          Button("Change the agent") { app.openSettings(.coach) }.buttonStyle(.cue(.secondary))
         }
         .padding(14)
       }

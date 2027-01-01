@@ -8,7 +8,9 @@ enum CueNative {
 
   static func main() {
     // Not an async main: the app would then run inside one main-actor job, and no other could ever start.
-    if ["transcribe", "rewrite", "ask", "summarize", "watch", "coach", "import"].contains(CommandLine.arguments.dropFirst().first) {
+    if ["transcribe", "rewrite", "ask", "summarize", "watch", "coach", "import"].contains(
+      CommandLine.arguments.dropFirst().first)
+    {
       Task {
         await CommandLineTools.run(Array(CommandLine.arguments.dropFirst()))
         exit(0)
@@ -26,39 +28,60 @@ enum CueNative {
     func submenu(_ title: String, _ items: [(String, Selector, String)]) -> NSMenuItem {
       let item = NSMenuItem()
       item.submenu = NSMenu(title: title)
-      for (name, action, key) in items { item.submenu?.addItem(withTitle: name, action: action, keyEquivalent: key) }
+      for (name, action, key) in items {
+        item.submenu?.addItem(withTitle: name, action: action, keyEquivalent: key)
+      }
       return item
     }
+    let window = submenu(
+      "Window",
+      [
+        ("Show Next Tab", #selector(AppDelegate.nextTab), "\t"),
+        ("Show Previous Tab", #selector(AppDelegate.previousTab), "\u{19}"),
+        ("Show or Hide the Coach on Top", #selector(AppDelegate.toggleFloating), ""),
+        ("Minimize", #selector(NSWindow.performMiniaturize), "m"),
+      ])
+    window.submenu?.items[0].keyEquivalentModifierMask = .control
+    window.submenu?.items[1].keyEquivalentModifierMask = [.control, .shift]
     let bar = NSMenu()
     bar.items = [
       submenu(
         "Cue",
         [
-          ("Check for Updates…", #selector(AppDelegate.checkForUpdates), ""), ("Settings…", #selector(AppDelegate.openSettings), ","),
+          ("Check for Updates…", #selector(AppDelegate.checkForUpdates), ""),
+          ("Settings…", #selector(AppDelegate.openSettings), ","),
           ("Hide Cue", #selector(NSApplication.hide), "h"),
           ("Quit Cue", #selector(NSApplication.terminate), "q"),
         ]),
       submenu(
-        "Edit",
+        "File",
         [
-          ("Undo", Selector(("undo:")), "z"), ("Redo", Selector(("redo:")), "Z"), ("Cut", #selector(NSText.cut), "x"),
-          ("Copy", #selector(NSText.copy(_:)), "c"), ("Paste", #selector(NSText.paste), "v"), ("Select All", #selector(NSText.selectAll), "a"),
+          ("New Tab", #selector(AppDelegate.newTab), "t"),
+          ("Reopen Closed Tab", #selector(AppDelegate.reopenTab), "T"),
+          ("Close Tab", #selector(AppDelegate.closeTab), "w"),
+          ("Close Window", #selector(NSWindow.performClose), "W"),
         ]),
       submenu(
-        "Window",
+        "Edit",
         [
-          ("Show or Hide the Coach on Top", #selector(AppDelegate.toggleFloating), ""), ("Close", #selector(NSWindow.performClose), "w"),
-          ("Minimize", #selector(NSWindow.performMiniaturize), "m"),
+          ("Undo", Selector(("undo:")), "z"), ("Redo", Selector(("redo:")), "Z"),
+          ("Cut", #selector(NSText.cut), "x"),
+          ("Copy", #selector(NSText.copy(_:)), "c"), ("Paste", #selector(NSText.paste), "v"),
+          ("Select All", #selector(NSText.selectAll), "a"),
         ]),
+      window,
     ]
     return bar
   }
 }
 
 @MainActor
-final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
+final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate, NSMenuItemValidation {
   private lazy var app = AppModel(
-    library: Demo.isOn ? (CommandLine.arguments.contains("worst") ? WorstCase.library() : Demo.library()) : Library(root: Library.defaultRoot))
+    library: Demo.isOn
+      ? (CommandLine.arguments.contains("worst") ? WorstCase.library() : Demo.library())
+      : Library(root: Library.defaultRoot),
+    store: Demo.isOn ? nil : .standard)
   private var window: NSWindow!
   private var floating: FloatingWindow?
   private lazy var subtitles = SubtitlesWindow(settings: app.settings)
@@ -68,12 +91,15 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
   private var menuBar: MenuBar?
 
   func applicationDidFinishLaunching(_: Notification) {
-    if !Demo.isOn, app.library.meetings.isEmpty, FileManager.default.fileExists(atPath: CueImport.source.appending(path: "app.db").path) {
+    if !Demo.isOn, app.library.meetings.isEmpty,
+      FileManager.default.fileExists(atPath: CueImport.source.appending(path: "app.db").path)
+    {
       app.importFromCue()
     }
 
     window = NSWindow(
-      contentRect: NSRect(x: 0, y: 0, width: 1180, height: 760), styleMask: [.titled, .closable, .miniaturizable, .resizable, .fullSizeContentView],
+      contentRect: NSRect(x: 0, y: 0, width: 1180, height: 760),
+      styleMask: [.titled, .closable, .miniaturizable, .resizable, .fullSizeContentView],
       backing: .buffered, defer: false)
     window.title = "Cue"
     window.titleVisibility = .hidden
@@ -85,7 +111,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
     window.titlebarSeparatorStyle = .none
     window.minSize = NSSize(width: 900, height: 520)
     window.delegate = self
-    let view = NSHostingView(rootView: MainView(app: app, tab: Demo.tab))
+    let view = NSHostingView(rootView: MainView(app: app))
     view.safeAreaRegions = []  // The headers line up with the window's buttons by themselves.
     window.contentView = view
     window.center()
@@ -104,7 +130,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
     }
     if !Demo.isOn {
       app.settings.adoptFromCue()
-      menuBar = MenuBar(app: app, floats: { [weak self] in self?.floats ?? false }, openCoach: { [weak self] in self?.openCoach() })
+      menuBar = MenuBar(
+        app: app, floats: { [weak self] in self?.floats ?? false },
+        openCoach: { [weak self] in self?.openCoach() })
       _ = app.notifier  // A click on a notification can be what starts Cue.
       app.watchCalls()
       app.watchCalendar()
@@ -113,9 +141,13 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
       hotKey = HotKey(kVK_ANSI_K, cmdKey | shiftKey) { [weak self] in self?.summon() }
     }
     watchApp()
-    NotificationCenter.default.addObserver(forName: NSWindow.didBecomeKeyNotification, object: nil, queue: .main) { [weak self] note in
+    NotificationCenter.default.addObserver(
+      forName: NSWindow.didBecomeKeyNotification, object: nil, queue: .main
+    ) { [weak self] note in
       // Sheets and dialogs are windows of their own.
-      MainActor.assumeIsolated { if self?.app.hides == true { (note.object as? NSWindow)?.sharingType = .none } }
+      MainActor.assumeIsolated {
+        if self?.app.hides == true { (note.object as? NSWindow)?.sharingType = .none }
+      }
     }
     showMain()
     // Typing starts nowhere, instead of in the title, where the first key would replace it.
@@ -136,9 +168,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
       app.capsuleOpen = false
       updateWindows()
     } else {
-      app.closeSettings()
-      app.showsCoach = true
-      showMain()
+      app.showCoach()
     }
   }
 
@@ -188,7 +218,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
     let asks = recording ? app.callEnded : app.callOffer != nil
     menuBar?.update()
     let seamless = app.settings.coachMode == .seamless
-    let waits = seamless && !app.settings.barStays && !app.capsuleOpen && app.floating.map(app.news)?.id.isEmpty != false
+    let waits =
+      seamless && !app.settings.barStays && !app.capsuleOpen
+      && app.floating.map(app.news)?.id.isEmpty != false
     floating?.show(asks || floats && !waits)
     subtitles.hides = app.settings.hidden
     let captioned = seamless && recording && floats && app.settings.subtitles != .off
@@ -196,9 +228,14 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
   }
 
   /// The coach is on top of other apps, though in the seamless look its bar may wait to be called.
-  private var floats: Bool { (app.floats ?? (app.recorder.state != .idle && !inFront)) && app.floating != nil }
+  private var floats: Bool {
+    (app.floats ?? (app.recorder.state != .idle && !inFront)) && app.floating != nil
+  }
 
-  func application(_: NSApplication, continue activity: NSUserActivity, restorationHandler _: @escaping ([any NSUserActivityRestoring]) -> Void)
+  func application(
+    _: NSApplication, continue activity: NSUserActivity,
+    restorationHandler _: @escaping ([any NSUserActivityRestoring]) -> Void
+  )
     -> Bool
   {
     guard let meeting = Spotlight.meeting(in: activity) else { return false }
@@ -207,6 +244,37 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
   }
 
   @objc func toggleFloating() { floats ? app.unfloat() : app.float() }
+
+  @objc func newTab() {
+    app.tabs.open(.blank, apart: true)
+    showMain()
+  }
+
+  @objc func reopenTab() {
+    app.tabs.reopen()
+    showMain()
+  }
+
+  /// The window instead, when it has one page or isn't the main one. The call's tab stays.
+  @objc func closeTab() {
+    guard NSApp.keyWindow === window, app.tabs.several else {
+      return NSApp.keyWindow?.performClose(nil) ?? ()
+    }
+    app.tabs.close(app.tabs.current)
+  }
+
+  @objc func nextTab() { app.tabs.step(1) }
+  @objc func previousTab() { app.tabs.step(-1) }
+
+  func validateMenuItem(_ item: NSMenuItem) -> Bool {
+    switch item.action {
+    case #selector(nextTab), #selector(previousTab): app.tabs.several
+    case #selector(reopenTab): app.tabs.canReopen
+    case #selector(closeTab):
+      NSApp.keyWindow !== window || !app.tabs.several || app.tabs.canClose(app.tabs.current)
+    default: true
+    }
+  }
 
   @objc func checkForUpdates() {
     app.openSettings(.updates)
@@ -235,6 +303,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
   }
 
   func applicationShouldTerminate(_ application: NSApplication) -> NSApplication.TerminateReply {
+    app.tabs.save()
     guard app.recorder.state != .idle else {
       app.library.saveAll()
       return .terminateNow

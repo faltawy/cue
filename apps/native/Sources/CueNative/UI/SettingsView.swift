@@ -1,7 +1,7 @@
 import ServiceManagement
 import SwiftUI
 
-/// Takes the whole window. Everything saves as it changes.
+/// Everything saves as it changes.
 struct SettingsView: View {
   enum Page: String, CaseIterable {
     case general, appearance, transcription, coach, tools, updates
@@ -33,29 +33,25 @@ struct SettingsView: View {
     .foregroundStyle(Color.foreground)
   }
 
-  /// As high as a meeting's, beside the window's buttons.
   private var header: some View {
-    ZStack {
-      Segmented(
-        options: Page.allCases.map { ($0, $0.rawValue.capitalizedFirst) },
-        selection: Binding(get: { page }, set: { app.settingsPage = $0 }), news: app.updates.isReady ? .updates : nil)
-      HStack {
-        Button {
-          app.closeSettings()
-        } label: {
-          HStack(spacing: 6) {
-            Image(systemName: "chevron.left").font(.system(size: 11, weight: .medium))
-            Text("Back")
-          }
-        }
-        .buttonStyle(.cue(.ghost)).keyboardShortcut(.cancelAction).help("Back to your meetings (Esc)")
-        Spacer()
-        if app.recorder.state != .idle { RecordButton(app: app) }
+    HStack(spacing: 8) {
+      Text("Settings").font(.strong).fixedSize()
+      Spacer(minLength: 8)
+      ViewThatFits(in: .horizontal) {
+        Segmented(options: pages, selection: shown, news: app.updates.isReady ? .updates : nil, plain: app.tabs.several)
+        Choice(label: "Page", options: pages.map { ($0.value, $0.label) }, selection: shown)
       }
-      .padding(.leading, 84).padding(.trailing, 16)
+      if !app.tabs.several {
+        Spacer(minLength: 8)
+        NewTabButton(app: app)
+        RecordButton(app: app)
+      }
     }
-    .frame(height: 52).hairline(.bottom)
+    .padding(.horizontal, 16).pageHeader(app.tabs)
   }
+
+  private var pages: [(value: Page, label: String)] { Page.allCases.map { ($0, $0.rawValue.capitalizedFirst) } }
+  private var shown: Binding<Page> { Binding(get: { page }, set: { app.openSettings($0) }) }
 }
 
 private struct GeneralSettings: View {
