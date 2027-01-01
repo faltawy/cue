@@ -285,12 +285,12 @@ jobs:
       - run: swift test
       - *import-certificate
       - *enable-notarization
-      - name: Build Cue Native
+      - name: Build the native app
         run: CUE_SIGNING_IDENTITY="$APPLE_SIGNING_IDENTITY" CUE_VERSION="$VERSION" CUE_BUILD="$GITHUB_RUN_NUMBER" scripts/build-app
       - run: scripts/package
       - name: Verify the bundle
         run: |
-          app="build/Cue Native.app"
+          app="build/Cue.app"
           codesign --verify --deep --strict --verbose=2 "$app"
           codesign -dvv "$app" 2>&1 | grep -F "Authority=$APPLE_SIGNING_IDENTITY"
           if otool -L "$app/Contents/MacOS/CueNative" | grep -E "/opt/homebrew|/usr/local"; then
@@ -298,18 +298,18 @@ jobs:
             exit 1
           fi
           test "$(/usr/libexec/PlistBuddy -c 'Print CFBundleShortVersionString' "$app/Contents/Info.plist")" = "$VERSION"
-          codesign --verify --strict --verbose=2 "build/Cue_Native_${VERSION}_aarch64.dmg"
-          hdiutil verify "build/Cue_Native_${VERSION}_aarch64.dmg"
+          codesign --verify --strict --verbose=2 "build/Cue_${VERSION}_aarch64.dmg"
+          hdiutil verify "build/Cue_${VERSION}_aarch64.dmg"
       - name: Notarize the DMG
         if: env.NOTARIZE == 'true'
         run: |
-          node ../../scripts/notarize-dmg.mjs "build/Cue_Native_${VERSION}_aarch64.dmg"
-          xcrun stapler staple "build/Cue_Native_${VERSION}_aarch64.dmg"
+          node ../../scripts/notarize-dmg.mjs "build/Cue_${VERSION}_aarch64.dmg"
+          xcrun stapler staple "build/Cue_${VERSION}_aarch64.dmg"
       - uses: actions/upload-artifact@v4
         if: github.event_name == 'workflow_dispatch' && !inputs.publish_release
         with:
-          name: Cue Native
-          path: apps/native/build/Cue_Native_*
+          name: Cue
+          path: apps/native/build/Cue_*
           retention-days: 7
       # Always a prerelease: the desktop app updates itself from the newest full release.
       - name: Publish the release
@@ -318,7 +318,7 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           gh release create "$TAG" --repo "$RELEASES_REPO" --verify-tag --draft --prerelease --latest=false \
-            --title "Cue Native $VERSION" --notes-file "$RUNNER_TEMP/notes.md" build/Cue_Native_*
+            --title "Cue $VERSION" --notes-file "$RUNNER_TEMP/notes.md" build/Cue_*
           gh release edit "$TAG" --repo "$RELEASES_REPO" --draft=false --prerelease --latest=false
-          curl -fsSL -o /dev/null "https://github.com/$RELEASES_REPO/releases/download/$TAG/Cue_Native_${VERSION}_aarch64.zip"
+          curl -fsSL -o /dev/null "https://github.com/$RELEASES_REPO/releases/download/$TAG/Cue_${VERSION}_aarch64.zip"
       - *remove-keychain

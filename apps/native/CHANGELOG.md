@@ -1,6 +1,10 @@
-# Cue Native
+# Cue for Mac
 
 What people notice in each version, newest first. A release takes its notes from here.
+
+## 1.0.0
+
+- The app is now simply called Cue. An earlier version, called Cue Native, can't update to this one: download it, put it in Applications, and delete the earlier one. Your meetings and settings are still there.
 
 ## 0.2.0
 

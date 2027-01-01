@@ -5,8 +5,8 @@ import Testing
 @testable import CueNative
 
 @Test func theNewestNativeReleaseIsTheUpdate() throws {
-  func release(_ tag: String, draft: Bool = false, file: String = "Cue_Native_aarch64.zip") -> String {
-    #"{"tag_name":"\#(tag)","draft":\#(draft),"assets":[{"name":"Cue_Native.dmg","browser_download_url":"https://example.com/dmg"},"#
+  func release(_ tag: String, draft: Bool = false, file: String = "Cue_aarch64.zip") -> String {
+    #"{"tag_name":"\#(tag)","draft":\#(draft),"assets":[{"name":"Cue.dmg","browser_download_url":"https://example.com/dmg"},"#
       + #"{"name":"\#(file)","browser_download_url":"https://example.com/\#(tag)"}]}"#
   }
   let list = [

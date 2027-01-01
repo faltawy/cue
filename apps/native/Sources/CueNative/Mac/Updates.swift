@@ -132,7 +132,7 @@ final class Updates {
   private nonisolated static func unpack(_ file: URL, _ version: String, into folder: URL) throws -> URL {
     let ditto = try Process.run(URL(filePath: "/usr/bin/ditto"), arguments: ["-x", "-k", file.path, folder.path])
     ditto.waitUntilExit()
-    let app = folder.appending(path: "Cue Native.app")
+    let app = folder.appending(path: "Cue.app")
     guard ditto.terminationStatus == 0, let bundle = Bundle(url: app) else { throw CueError("The new version couldn't be unpacked.") }
     try verify(app, against: ownRequirement())
     // An older version is signed just as well.

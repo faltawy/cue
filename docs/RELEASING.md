@@ -53,17 +53,17 @@ gh release delete v0.2.0 -R faltawy/cue
 
 To build and verify an existing tag without changing its published release, run the workflow by hand with `publish_release: false`. This still builds and signs the app and reports the Rust compiler cache stats, but skips the release existence check and publishing.
 
-### Cue Native
+### The native app
 
 The Swift app in `apps/native` has versions and releases of its own, next to the desktop app's. It takes no changeset: write what people notice under a new `## <version>` in `apps/native/CHANGELOG.md`, with the same rules as a changeset, then:
 
 ```sh
 git switch main && git pull
-git tag -a native-v0.1.0 -m "Cue Native 0.1.0"
-git push origin native-v0.1.0
+git tag -a native-v1.0.0 -m "Cue 1.0.0"
+git push origin native-v1.0.0
 ```
 
-The `native` job of the same workflow builds the TinyASR library, runs the tests, takes the version from the tag, signs with the same certificate, and publishes `Cue_Native_<version>_aarch64.dmg` with the `.zip` that installed copies update from. Its releases are always prereleases: the desktop app updates from the newest full release, and must never find this one there. A tag like `native-v0.2.0-beta.1` is published, but installed apps don't update to it.
+The `native` job of the same workflow builds the TinyASR library, runs the tests, takes the version from the tag, signs with the same certificate, and publishes `Cue_<version>_aarch64.dmg` with the `.zip` that installed copies update from. Its releases are always prereleases: the desktop app updates from the newest full release, and must never find this one there. A tag like `native-v0.2.0-beta.1` is published, but installed apps don't update to it.
 
 To try the build without publishing, from any branch and without a tag: Actions > Release > Run workflow, `app: native`, `publish_release: false`. The app is then attached to the run for a week.
 

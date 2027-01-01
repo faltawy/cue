@@ -85,7 +85,7 @@ test("the native app's notes are its changelog section, and a version without on
   mkdirSync(join(root, "apps/native"), { recursive: true });
   writeFileSync(
     join(root, "apps/native/CHANGELOG.md"),
-    "# Cue Native\n\n## 0.2.0\n\n- New\n\n## 0.1.0\n\n- First\n",
+    "# Cue for Mac\n\n## 0.2.0\n\n- New\n\n## 0.1.0\n\n- First\n",
   );
 
   assert.equal(readNativeNotes(root, "native-v0.2.0"), "- New\n");
