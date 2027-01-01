@@ -36,7 +36,7 @@ final class MenuBar: NSObject, NSMenuDelegate {
       menu.addItem(.sectionHeader(title: "Recording for \(Line.time(Date.now.timeIntervalSince(start)))"))
       add("Stop Recording", to: menu) { [app] in Task { await app.stop() } }
     } else {
-      add("Record", to: menu) { [app] in Task { await app.record() } }
+      add("Record", to: menu) { [app] in Task { if await !app.record() { app.openMain?() } } }
     }
     let coach = add("Open the Coach", to: menu, action: openCoach)
     (coach.keyEquivalent, coach.keyEquivalentModifierMask) = ("k", [.command, .shift])

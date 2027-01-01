@@ -22,7 +22,8 @@ struct MeetingView: View {
       header
       if !app.tabs.several { sections.frame(maxWidth: .infinity, alignment: .leading).padding(.horizontal, 16).padding(.top, 10) }
       if let problem = meeting.problem ?? app.notice ?? (live ? app.silence : nil) {
-        Notice(text: problem).padding(.horizontal, 16).padding(.top, 10)
+        Notice(text: problem, close: meeting.problem ?? app.notice == nil ? nil : { (meeting.problem, app.notice) = (nil, nil) })
+          .padding(.horizontal, 16).padding(.top, 10)
       }
       Group {
         switch section {
@@ -204,6 +205,8 @@ struct TranscriptView: View {
             .motion(.enter, value: marked)
           }
           .defaultScrollAnchor(app.isRecording(meeting) ? .bottom : .top)
+          // The first words of a call are at the top, and only a full page follows the end.
+          .defaultScrollAnchor(.top, for: .alignment)
           .onChange(of: tab.jump, initial: true) {
             guard let jump = tab.jump else { return }
             tab.jump = nil
@@ -254,8 +257,9 @@ struct VoiceName: View {
   var body: some View {
     TextField(text: $name, prompt: Text("Who is this?").foregroundStyle(Color.mutedForeground)) { EmptyView() }
       .textFieldStyle(.plain).font(.labelMedium).foregroundStyle(Color.foreground).focused($typing).frame(width: 164)
-      .padding(.horizontal, 8).frame(height: 24).background(Color.card, in: .rect(cornerRadius: Radius.sm)).outline(.input, Radius.sm)
+      .padding(.horizontal, 6).frame(height: 21).background(Color.card, in: .rect(cornerRadius: Radius.sm)).outline(.input, Radius.sm)
       .background { MenuAnchor(menu: menu) }
+      .padding(.vertical, -3).offset(x: -7)  // As high as the name it stands in for, so that nothing below it moves.
       .onSubmit { if !menu.pickHighlighted() { finish(name) } }
       .onExitCommand { done(nil) }
       .onKeyPress(.downArrow) { move(.downArrow) }
@@ -267,7 +271,8 @@ struct VoiceName: View {
       } action: { _ in
         menu.follow()
       }
-      .onAppear { typing = true }
+      // Not at once: the click that brought the field still moves the focus.
+      .onAppear { Task { typing = true } }
       .onDisappear { menu.close() }
   }
 

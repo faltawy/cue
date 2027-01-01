@@ -81,7 +81,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate, NSMe
     library: Demo.isOn
       ? (CommandLine.arguments.contains("worst") ? WorstCase.library() : Demo.library())
       : Library(root: Library.defaultRoot),
-    store: Demo.isOn ? nil : .standard)
+    settings: Demo.isOn ? Demo.settings() : nil, store: Demo.isOn ? nil : .standard, hearing: Demo.isOn ? Demo.hearing() : Hearing())
   private var window: NSWindow!
   private var floating: FloatingWindow?
   private lazy var subtitles = SubtitlesWindow(settings: app.settings)

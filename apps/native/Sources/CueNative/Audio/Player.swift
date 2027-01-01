@@ -45,6 +45,8 @@ final class Player {
     players.forEach {
       if !resume { $0.pause() }
       $0.currentTime = min(time, $0.duration)
+      // One side can be over before the other.
+      if resume, !$0.isPlaying, time < $0.duration { $0.play() }
     }
   }
 

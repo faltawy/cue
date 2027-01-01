@@ -4,8 +4,13 @@ import AVFoundation
 /// Takes a piece of sound and when it started, on the Mac's clock.
 typealias SoundHandler = @Sendable (AVAudioPCMBuffer, TimeInterval) -> Void
 
+protocol SoundSource: AnyObject {
+  func start(_ onBuffer: @escaping SoundHandler) async throws
+  func stop()
+}
+
 /// The user's own voice.
-final class Microphone {
+final class Microphone: SoundSource {
   private let engine = AVAudioEngine()
   private var observer: NSObjectProtocol?
 

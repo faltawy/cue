@@ -13,11 +13,12 @@ struct NewTab: View {
   }
 
   var body: some View {
+    let found = found
     if app.library.meetings.isEmpty {
       VStack(spacing: 12) {
         EmptyState(title: "No meetings yet", text: "Press Record when a call begins.").frame(height: 100)
         if !app.tabs.several { RecordButton(app: app) }
-        if let notice = app.notice { Notice(text: notice).fixedSize() }
+        if let notice = app.notice { Notice(text: notice) { app.notice = nil }.fixedSize() }
       }
       .frame(maxWidth: .infinity, maxHeight: .infinity)
     } else {
@@ -31,7 +32,7 @@ struct NewTab: View {
         }
         ScrollView {
           VStack(alignment: .leading, spacing: 1) {
-            if let notice = app.notice { Notice(text: notice).padding(.bottom, 12) }
+            if let notice = app.notice { Notice(text: notice) { app.notice = nil }.padding(.bottom, 12) }
             SearchField(prompt: "Find a meeting…", height: 40, text: $search, focus: $typing)
               .onSubmit { if found.indices.contains(highlighted) { app.open(found[highlighted]) } }
               .onKeyPress(.downArrow) { step(1) }.onKeyPress(.upArrow) { step(-1) }

@@ -175,7 +175,7 @@ struct Composer: View {
     let usual =
       live
       ? ["What did they just ask?", "What should I say?", "What have I promised?"]
-      : meeting.isEmpty ? [Shortcut.prepare.rawValue] : ["Draft a follow-up", "What did I promise?", "What's still open?"]
+      : meeting.isAhead ? [Shortcut.prepare.rawValue] : ["Draft a follow-up", "What did I promise?", "What's still open?"]
     return [next].compactMap(\.self).filter { !usual.contains($0) } + usual
   }
 

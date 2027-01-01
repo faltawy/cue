@@ -161,7 +161,7 @@ struct CapsuleView: FloatingContent {
             ForEach(meeting.transcript.all.suffix(12)) { LineView(line: $0, name: meeting.name(of: $0), live: false) }
           }.padding(12)
         }
-        .defaultScrollAnchor(.bottom).frame(height: 150)
+        .defaultScrollAnchor(.bottom).defaultScrollAnchor(.top, for: .alignment).frame(height: 150)
       }
       CoachView(app: app, meeting: meeting, live: recording, inCapsule: true).frame(height: 400).hairline(.top)
     }

@@ -15,7 +15,7 @@ struct SettingsView: View {
       header
       ScrollView {
         VStack(alignment: .leading, spacing: 24) {
-          if let notice = app.notice { Notice(text: notice) }
+          if let notice = app.notice { Notice(text: notice) { app.notice = nil } }
           switch page {
           case .general: GeneralSettings(app: app, settings: app.settings)
           case .appearance: AppearanceSettings(settings: app.settings)

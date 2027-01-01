@@ -111,6 +111,24 @@ private let nudge = #"{"tag":"pushback","headline":"Answer the price","verb":"Sa
   #expect(await coach.heard(line) == nil)
 }
 
+@Test @MainActor func aQuestionRightAfterALookIsNotMissed() async throws {
+  let meeting = meeting([(.them, "Hello")])
+  let watcher = Script([[.text("NOTHING"), .done], [.text(nudge), .done]])
+  var live = true
+  let coach = Coach(for: meeting, setup: CoachSetup(make: { _, _, _ in watcher }, toolbox: { nil }, live: { live }, pace: 0.3))
+  #expect(await coach.heard(meeting.transcript.lines[0]) == nil)
+  meeting.transcript.apply(.final("How much is it?", speaker: nil), from: .them, at: 100)
+  #expect(await coach.heard(meeting.transcript.lines[1]) != nil)
+  #expect(await watcher.asked.last?.contains("How much is it?") == true)
+
+  let late = Coach(
+    for: meeting,
+    setup: CoachSetup(make: { _, _, _ in Script([[.text("NOTHING"), .done], [.text(nudge), .done]]) }, toolbox: { nil }, live: { live }, pace: 0.3))
+  _ = await late.heard(meeting.transcript.lines[0])
+  live = false
+  #expect(await late.heard(meeting.transcript.lines[1]) == nil)
+}
+
 @Test @MainActor func theCoachsChangesCanBeUndone() async throws {
   let app = AppModel(library: Library(root: FileManager.default.temporaryDirectory.appending(path: UUID().uuidString)))
   let meeting = app.library.add(title: "Plan")

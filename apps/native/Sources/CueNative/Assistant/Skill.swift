@@ -8,7 +8,7 @@ struct Skill: Identifiable, Equatable, Sendable {
   var id: String { name }
 
   /// The project's own come first, then the user's, then those of plugins.
-  static func all(in project: URL?, home: URL = .homeDirectory) -> [Skill] {
+  static func all(in project: URL?, home: URL = Demo.isOn ? Demo.home : .homeDirectory) -> [Skill] {
     let places = [".claude/skills", ".agents/skills", ".codex/skills"]
     var found = places.compactMap { project?.appending(path: $0) }.flatMap { skills(in: $0) }
     found += places.flatMap { skills(in: home.appending(path: $0)) }

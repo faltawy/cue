@@ -5,9 +5,10 @@ struct Sidebar: View {
   @State private var search = ""
   @FocusState private var searching: Bool
 
-  private var meetings: [Meeting] { search.isEmpty ? app.library.meetings : app.library.meetings.filter { $0.matches(search) } }
+  private var found: [Meeting] { search.isEmpty ? app.library.meetings : app.library.meetings.filter { $0.matches(search) } }
 
   var body: some View {
+    let meetings = found
     VStack(spacing: 0) {
       HStack(spacing: 0) {
         Spacer()

@@ -7,6 +7,10 @@ struct CoachSetup {
   /// Nil when the chosen AI can't use tools.
   let toolbox: () async -> Toolbox?
   var effort: () -> Effort = { .medium }
+  /// The call is still on.
+  var live: () -> Bool = { true }
+  /// Seconds between two looks at the call.
+  var pace: TimeInterval = 20
 }
 
 /// Something the coach wants to do that needs the user's yes.
@@ -21,7 +25,6 @@ struct Approval: Identifiable {
 @MainActor @Observable
 final class Coach {
   private enum Pace {
-    static let check: TimeInterval = 20
     static let gap: TimeInterval = 60
     static let window: TimeInterval = 600
     static let most = 4
@@ -48,7 +51,7 @@ final class Coach {
   private var toldNotes: String?
   private var toldWatcher: Set<UUID> = []
   private var remarks: [String] = []
-  private var checking = false
+  private var (checking, waiting) = (false, false)
   /// The settings changed during an answer.
   private var outdated = false
   private var lastCheck = Date.distantPast
@@ -236,11 +239,18 @@ final class Coach {
 
   /// After the other side finishes a sentence: is there something the user should say right now?
   func heard(_ line: Line) async -> Message? {
+    guard line.side == .them, !waiting else { return nil }
+    // A question right after the last look gets its own a little later: the other side may say nothing more until it is answered.
+    let rest = max(lastCheck.addingTimeInterval(setup.pace), (spoke.last ?? .distantPast).addingTimeInterval(Pace.gap)).timeIntervalSinceNow
+    guard rest <= setup.pace else { return nil }
+    if rest > 0 {
+      waiting = true
+      try? await Task.sleep(for: .seconds(rest))
+      waiting = false
+    }
     let now = Date.now
     spoke.removeAll { now.timeIntervalSince($0) > Pace.window }
-    guard line.side == .them, !checking, !answering, !meeting.quiet, now.timeIntervalSince(lastCheck) >= Pace.check, spoke.count < Pace.most,
-      now.timeIntervalSince(spoke.last ?? .distantPast) >= Pace.gap
-    else { return nil }
+    guard setup.live(), !checking, !answering, !meeting.quiet, spoke.count < Pace.most else { return nil }
     (checking, lastCheck) = (true, now)
     defer { checking = false }
     let watcher: any Assistant
@@ -258,7 +268,7 @@ final class Coach {
     remarks = []
     do {
       let move = decodeJSON(Move.self, in: try await watcher.reply(to: message))
-      guard let move, !answering, !meeting.quiet, Date.now.timeIntervalSince(now) < Pace.stale else { return nil }
+      guard let move, setup.live(), !answering, !meeting.quiet, Date.now.timeIntervalSince(now) < Pace.stale else { return nil }
       spoke.append(.now)
       let nudge = Message(kind: .nudge, text: "", move: move)
       meeting.chat.append(nudge)

@@ -21,6 +21,8 @@ enum SubtitleSize: String, CaseIterable {
 @MainActor @Observable
 final class Settings {
   @ObservationIgnored private let store: UserDefaults
+  /// Answers in place of the chosen AI, in the demo and the tests.
+  @ObservationIgnored var standIn: ((_ prompt: String) -> any Assistant)?
 
   init(store: UserDefaults = .standard) {
     self.store = store
@@ -137,6 +139,7 @@ final class Settings {
   }
 
   func makeAssistant(_ prompt: String, effort: Effort = .low, toolbox: Toolbox? = nil) -> any Assistant {
+    if let standIn { return standIn(prompt) }
     let system = Prompts.adding(instructions, memory, to: prompt)
     return switch assistant {
     case .claude: Claude(system: system, model: model.isEmpty ? "sonnet" : model, effort: effort, toolbox: toolbox)
@@ -235,24 +238,30 @@ final class Settings {
   private func save(_ value: some Encodable, _ key: String) { store.set(try? JSONEncoder().encode(value), forKey: key) }
 }
 
-/// Keys and tokens, in the Keychain under each provider's or tool's name. The demo never touches the real ones.
+/// Keys and tokens, in the Keychain under each provider's or tool's name.
 enum Keys {
+  /// Used instead of the Keychain once it is there: the demo and the tests never touch the real ones.
+  @MainActor static var made: [String: String]?
+
   private static func query(_ account: String) -> [CFString: Any] {
     [kSecClass: kSecClassGenericPassword, kSecAttrService: "com.faltawy.cue-native", kSecAttrAccount: account]
   }
 
-  static func load(_ account: String) -> String {
-    if Demo.isOn { return "" }
+  @MainActor static func load(_ account: String) -> String {
+    if let made { return made[account] ?? "" }
     var item: CFTypeRef?
     let status = SecItemCopyMatching(query(account).merging([kSecReturnData: true]) { $1 } as CFDictionary, &item)
     guard status == errSecSuccess, let data = item as? Data else { return "" }
     return String(decoding: data, as: UTF8.self)
   }
 
-  static func save(_ key: String, for account: String) throws {
-    if Demo.isOn { return }
+  @MainActor static func save(_ key: String, for account: String) throws {
     let key = key.trimmingCharacters(in: .whitespacesAndNewlines)
     guard key != load(account) else { return }
+    guard made == nil else {
+      made?[account] = key
+      return
+    }
     SecItemDelete(query(account) as CFDictionary)
     guard !key.isEmpty else { return }
     let status = SecItemAdd(query(account).merging([kSecValueData: Data(key.utf8)]) { $1 } as CFDictionary, nil)

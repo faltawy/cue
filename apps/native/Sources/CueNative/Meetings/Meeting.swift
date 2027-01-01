@@ -135,6 +135,8 @@ final class Meeting: Identifiable {
   var rewriting: Double?
   var problem: String?
   private var saving: Task<Void, Never>?
+  /// It is in the Trash. An answer or a summary may still arrive, and mustn't bring its folder back.
+  var deleted = false
 
   init(_ details: Details, notes: String = "", summary: String = "", chat: [Message] = [], folder: URL) {
     id = details.id
@@ -167,6 +169,8 @@ final class Meeting: Identifiable {
     return ((event?.people ?? []) + names.values.sorted()).filter { !$0.isEmpty && seen.insert($0).inserted }
   }
   var isEmpty: Bool { transcript.all.isEmpty && audio.isEmpty }
+  /// It hasn't taken place yet. Old ones can have only a summary.
+  var isAhead: Bool { isEmpty && summary.isEmpty }
 
   func name(of line: Line) -> String {
     if let name = names[line.voice] { return name }
@@ -195,6 +199,7 @@ final class Meeting: Identifiable {
   func save() {
     saving?.cancel()
     saving = nil
+    guard !deleted else { return }
     do {
       try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
       let details = Details(
@@ -207,6 +212,11 @@ final class Meeting: Identifiable {
     } catch {
       problem = "Couldn't save this meeting: \(error.localizedDescription)"
     }
+  }
+
+  func forgetAudio() {
+    for file in audio { try? FileManager.default.removeItem(at: folder.appending(path: file)) }
+    audio = []
   }
 
   func saveIfNeeded() {

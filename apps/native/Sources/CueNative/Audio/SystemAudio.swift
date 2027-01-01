@@ -3,7 +3,7 @@ import CoreAudio
 
 /// Everything the Mac plays except Cue itself: the other side of the call. macOS asks for "System Audio Recording"
 /// the first time; when it is refused the tap still runs and delivers only zeros.
-final class SystemAudio {
+final class SystemAudio: SoundSource {
   private var tap = AudioObjectID(kAudioObjectUnknown)
   private var device = AudioObjectID(kAudioObjectUnknown)
   private var proc: AudioDeviceIOProcID?

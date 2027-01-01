@@ -220,11 +220,13 @@ struct LiveDot: View {
 
 struct Notice: View {
   let text: String
+  var close: (() -> Void)?
   var body: some View {
     HStack(alignment: .firstTextBaseline, spacing: 6) {
       Image(systemName: "exclamationmark.circle").font(.system(size: 12)).foregroundStyle(Color.mutedForeground)
       Text(text).font(.ui).foregroundStyle(Color.mutedForeground).textSelection(.enabled)
       Spacer(minLength: 0)
+      if let close { IconButton("Close", "xmark", action: close).padding(.vertical, -6).padding(.trailing, -6) }
     }
     .padding(.horizontal, 10).padding(.vertical, 6).background(Color.card, in: .rect(cornerRadius: Radius.md)).outline(.border, Radius.md)
   }

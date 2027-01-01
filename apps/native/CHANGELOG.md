@@ -8,6 +8,10 @@ What people notice in each version, newest first. A release takes its notes from
 - During a call, the call keeps the first tab with its time, and every other meeting opens beside it. One click, or ⌘1, takes you back.
 - A tab keeps your place: where you were reading, and the question you were typing. ⌘W closes one, ⇧⌘T brings it back, and they are all there the next time you open Cue.
 - Settings open in a tab too, so your meetings stay in reach.
+- The coach no longer misses a question that comes right after its last look at the call.
+- Click a voice in the transcript and type its name right away.
+- Transcribing on this Mac keeps the first sentence when someone speaks at once.
+- A summary written again can be taken back, and a message about a problem can be closed.
 
 ## 1.0.1
 

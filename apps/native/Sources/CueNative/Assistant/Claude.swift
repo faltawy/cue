@@ -68,6 +68,7 @@ actor Claude: Assistant {
 
   /// The connectors on the user's Claude account.
   static func connectors() async throws -> [Connector] {
+    if Demo.isOn { return Demo.connectors }
     let claude = Claude(system: "")
     try await claude.launch(onlyOurServers: false)
     var found: [ServerStatus] = []

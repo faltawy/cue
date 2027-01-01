@@ -6,6 +6,7 @@ enum SignIn: Equatable {
   case signedIn(String)
 
   static func check(_ provider: AssistantProvider) async -> SignIn {
+    if Demo.isOn { return .signedIn("sara@example.com") }
     switch provider {
     case .claude:
       struct Status: Decodable {

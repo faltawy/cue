@@ -39,12 +39,15 @@ final class Library {
     meeting.save()
     var place: NSURL?
     try FileManager.default.trashItem(at: meeting.folder, resultingItemURL: &place)
+    meeting.deleted = true
     meetings.removeAll { $0.id == meeting.id }
     return place as URL?
   }
 
   func restore(_ meeting: Meeting, from trash: URL) throws {
     try FileManager.default.moveItem(at: trash, to: meeting.folder)
+    meeting.deleted = false
+    meeting.save()
     meetings.append(meeting)
     sort()
   }
@@ -59,7 +62,8 @@ final class Library {
 
   func saveAll() { meetings.forEach { $0.saveIfNeeded() } }
 
-  private func sort() { meetings.sort { $0.date > $1.date } }
+  /// The latest first. Needed again when the date of one changes.
+  func sort() { meetings.sort { $0.date > $1.date } }
 
   /// Meetings by day for the last week, then by month.
   static func grouped(_ meetings: [Meeting], now: Date = .now) -> [(label: String, meetings: [Meeting])] {

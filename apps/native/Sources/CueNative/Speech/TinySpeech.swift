@@ -278,6 +278,8 @@ final class TinyListener {
     if !terms.isEmpty { tinyasr_session_set_context(new, terms, nil, nil, 0) }
     tinyasr_session_free(session)
     (session, current, sentence) = (new, index, SentenceBuilder())
+    // Words in the very first moment can take the whole first sentence with them, so it begins with a little silence.
+    _ = tinyasr_session_push(new, [Float](repeating: 0, count: Self.second / 4), Self.second / 4)
   }
 
   private func events(_ reply: UnsafePointer<CChar>?) throws -> [SpeechEvent] {

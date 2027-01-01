@@ -6,7 +6,7 @@ final class AppModel {
   let library: Library
   let tabs: Tabs
   let settings: Settings
-  let recorder = Recorder()
+  let recorder: Recorder
   let player = Player()
   let dictation = Dictation()
   let updates = Demo.isOn ? Demo.updates : Updates()
@@ -22,6 +22,8 @@ final class AppModel {
   @ObservationIgnored private var detector = CallDetector()
   private(set) var callOffer: String?
   private(set) var callEnded = false
+  /// Between a press on Record and the recording.
+  @ObservationIgnored private var preparing = false
   /// The next meeting in the calendar.
   var next: Event?
   @ObservationIgnored private let calendar = CalendarEvents()
@@ -31,9 +33,9 @@ final class AppModel {
   private(set) var undoable: (id: UUID, text: String, undo: () -> Void)?
   @ObservationIgnored private lazy var tools = CoachTools { [weak self] in try await self?.use(tool: $1, in: $0, $2) ?? "" }
 
-  init(library: Library, settings: Settings? = nil, store: UserDefaults? = nil) {
+  init(library: Library, settings: Settings? = nil, store: UserDefaults? = nil, hearing: Hearing = Hearing()) {
     let settings = settings ?? Settings()
-    (self.library, self.settings) = (library, settings)
+    (self.library, self.settings, recorder) = (library, settings, Recorder(hearing: hearing))
     tabs = Tabs(library: library, store: store)
     tabs.left = { [weak self] in self?.left($0) }
     recorder.onLine = { [weak self] line in
@@ -68,7 +70,8 @@ final class AppModel {
         return toolbox
       },
       // During the call answers must be quick; before and after, they can be thought through.
-      effort: { [settings, weak self] in settings.effort ?? (self?.isRecording(meeting) == true ? .low : .medium) })
+      effort: { [settings, weak self] in settings.effort ?? (self?.isRecording(meeting) == true ? .low : .medium) },
+      live: { [weak self] in self?.isRecording(meeting) == true })
     let coach = Coach(for: meeting, setup: setup)
     coaches[meeting.id] = coach
     return coach
@@ -140,7 +143,9 @@ final class AppModel {
   /// Records into the open note when nothing was recorded in it yet, else into a new one. False when it couldn't start.
   @discardableResult
   func record() async -> Bool {
-    guard recorder.state == .idle else { return true }
+    guard recorder.state == .idle, !preparing else { return true }
+    preparing = true
+    defer { preparing = false }
     notice = nil
     await dictation.finish()
     dismissCall()
@@ -151,6 +156,7 @@ final class AppModel {
     if meeting.title.isEmpty, let event = meeting.event { meeting.title = event.title }
     setup.terms += meeting.event?.people ?? []
     player.pause()
+    defer { library.sort() }
     do {
       try await recorder.start(meeting, with: settings.speech, setup)
       coach(for: meeting).warmUp()
@@ -202,7 +208,7 @@ final class AppModel {
   func coachChanged() { coaches.values.forEach { $0.settingsChanged() } }
 
   func stop() async {
-    guard let meeting = recorder.meeting else { return }
+    guard let meeting = recorder.meeting, recorder.state != .stopping else { return }
     await recorder.stop()
     tabs.release()
     (floats, capsuleOpen, freshNudge) = (floats ?? false, false, nil)
@@ -216,7 +222,9 @@ final class AppModel {
   }
 
   func summarize(_ meeting: Meeting) async {
+    let old = meeting.summary
     await meeting.summarize(with: settings.makeAssistant(Prompts.summary, effort: .medium))
+    if !old.isEmpty, meeting.summary != old { offerUndo("Summary written again") { meeting.summary = old } }
     if settings.inSpotlight { Spotlight.add([meeting]) }
   }
 

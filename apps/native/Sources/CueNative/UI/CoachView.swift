@@ -19,7 +19,7 @@ struct CoachView: View {
           title: "Coach",
           text: live
             ? "Ask anything about the call. I also speak up when it matters."
-            : meeting.isEmpty
+            : meeting.isAhead
               ? "I can look through past meetings, files and tools, and tell you where things stand before it starts."
               : "Ask anything about this meeting.")
       } else {
