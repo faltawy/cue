@@ -1,12 +1,12 @@
 #!/bin/sh
-# Builds "build/Cue Native.app"; a release also gets CUE_VERSION and CUE_BUILD. Signing with the same certificate every time keeps the permissions macOS granted.
+# Builds "build/Cue.app"; a release also gets CUE_VERSION and CUE_BUILD. Signing with the same certificate every time keeps the permissions macOS granted.
 set -e
 cd "$(dirname "$0")/.."
 unset SDKROOT
 identity=${CUE_SIGNING_IDENTITY:-$(git config cue.signingIdentity || true)}
 [ -n "$identity" ] || { echo "Choose a certificate: git config cue.signingIdentity <name>" >&2; exit 1; }
 swift build -c release --product CueNative
-app="build/Cue Native.app"
+app="build/Cue.app"
 rm -rf "$app"
 mkdir -p "$app/Contents/MacOS" "$app/Contents/Resources"
 cp -R Resources/ "$app/Contents/Resources/"

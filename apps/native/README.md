@@ -1,9 +1,9 @@
-# Cue Native
+# Cue for Mac, in Swift
 
 Cue rebuilt in Swift: records a call, shows the live transcript, coaches privately during it, and keeps the notes and summary. No packages; only macOS frameworks, the TinyASR library, and the installed `claude` or `codex` when you choose one of them.
 
 - `scripts/build-tinyasr` builds the TinyASR library from a fixed version of its source. Needed once, and needs Rust.
-- `scripts/build-app` builds `build/Cue Native.app`, signed with the certificate named in `git config cue.signingIdentity` (or `CUE_SIGNING_IDENTITY`). Quit the app first.
+- `scripts/build-app` builds `build/Cue.app`, signed with the certificate named in `git config cue.signingIdentity` (or `CUE_SIGNING_IDENTITY`). Quit the app first.
 - `scripts/package` packs the built app into the disk image and the zip of a release (`docs/RELEASING.md`).
 - `swift run CueNative demo [worst] [summary|notes|transcript|review|settings [appearance|transcription|coach|tools]|capsule [open] [idle] [problem] [empty] [nudge] [subtitles]|offer|approval] [--light|--dark] [--theme <name>] [--snapshot <png>]` opens made-up meetings, for working on the UI. With `worst`, the longest, shortest and oddest ones (`WorstCase`). `-coachMode seamless` shows the seamless look.
 - `swift run CueNative transcribe|ask|watch|summarize|coach|rewrite|import …` runs one part without the window. Settings can follow, like `-assistant codex -speech deepgram`; `CUE_KEY` and `CUE_SPEECH_URL` stand in for the saved key and the real service.
@@ -19,7 +19,7 @@ How it works:
 - `Updates` looks for a newer `native-v*` release on GitHub, and only installs one signed with the same certificate. A released app looks by itself, one built here only when asked in the settings.
 - `Mac/` is the calendar, Spotlight, notifications, the menu bar and the window picker. All but the menu bar and the picker are off until turned on in the settings.
 - The coach ends an answer with a fenced `move` block, which becomes the Say/Ask card, and sometimes a `next` block, which becomes the first chip. Plain text, so every AI can do it.
-- `Meetings/` keeps each meeting as a folder in `~/Library/Application Support/Cue Native/Meetings`: `meeting.json`, `notes.md`, `summary.md`, `chat.json` and the audio. `CueImport` copies meetings from the first Cue and only reads its library.
+- `Meetings/` keeps each meeting as a folder in `~/Library/Application Support/Cue Native/Meetings`: `meeting.json`, `notes.md`, `summary.md`, `chat.json` and the audio. The folder keeps the name the app had at first, next to the first Cue's own. `CueImport` copies meetings from the first Cue and only reads its library.
 - `UI/` follows the first Cue's design spec (`docs/design/cue.md`): same fonts and sizes. Every colour, corner and font is one of shadcn/ui's tokens (`Theme`): `Resources/Themes/*.css` are shadcn themes, and a theme copied from shadcn's site can be pasted in the settings. `Elements` are the parts of the coach's chat, after shadcn's AI Elements. `Menus` replaces the system's menus and pickers, and only connecting or editing a tool opens a dialog (`ToolDialog`). Movement is short and rare, and goes through `Motion`, which honours Reduce Motion.
 - While recording, every window is hidden from screen sharing and screenshots; the small one always is. A switch in the settings turns that off. Keys and tokens are in the Keychain and reach `claude` and `codex` through the environment, never the command line.
 
